@@ -78,7 +78,7 @@ class Spool:
         return len(items)
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--server',default=os.getenv('DMO_SERVER','http://127.0.0.1:8000')); p.add_argument('--logs',required=True,help='File path or quoted glob'); p.add_argument('--format',choices=['pg-json','pg-csv','mysql-json','normalized',*FORMATS],default='pg-json'); p.add_argument('--spool',default='agent-spool.sqlite3'); p.add_argument('--interval',type=int,default=10); p.add_argument('--allow-local-http',action='store_true'); p.add_argument('--ca'); p.add_argument('--once',action='store_true'); p.add_argument('--kafka',action='store_true',help='Send events to a dedicated TLS Kafka ingress topic'); args=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('--server',default=os.getenv('DMO_SERVER','http://127.0.0.1:8000')); p.add_argument('--logs',required=True,help='File path or quoted glob'); p.add_argument('--format',choices=['pg-json','pg-csv','mysql-json','mariadb-utc-csv','normalized',*FORMATS],default='pg-json'); p.add_argument('--spool',default='agent-spool.sqlite3'); p.add_argument('--interval',type=int,default=10); p.add_argument('--allow-local-http',action='store_true'); p.add_argument('--ca'); p.add_argument('--once',action='store_true'); p.add_argument('--kafka',action='store_true',help='Send events to a dedicated TLS Kafka ingress topic'); args=p.parse_args()
     if args.interval<1: p.error('Interval must be positive')
     client=Client(args.server,os.getenv('DMO_AGENT_TOKEN',''),args.allow_local_http,args.ca); spool=Spool(args.spool)
     if args.kafka:

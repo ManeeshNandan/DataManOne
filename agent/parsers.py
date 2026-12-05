@@ -67,6 +67,9 @@ def mysql_json(record,uid):
 def parse(line,format,uid):
     if format=='pg-json': event=pg_json(json.loads(line),uid)
     elif format=='pg-csv': event=pg_csv(line,uid)
+    elif format=='mariadb-utc-csv':
+        from agent.mariadb_audit import parse_record
+        event=parse_record(line,uid)
     elif format=='mysql-json': event=mysql_json(json.loads(line),uid)
     elif format=='normalized':
         event=json.loads(line)

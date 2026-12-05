@@ -147,7 +147,7 @@ def run(actors):
     u = Portal()
     u.login(unprovisioned)
     u.request('/accounts/mfa/', 403)
-    return {'status': 'passed', 'primary_auth_mfa_gate': True, 'enrollment_secret_hidden': True,
+    return {'status': 'passed', 'primary_auth_mfa_gate': True, 'enrollment_material_hidden': True,
             'secure_session_cookie': True, 'mfa_session_rotated': True, 'totp_replay_rejected': True, 'unprovisioned_denied': True,
             'tenant_list_and_csv_isolation': True, 'foreign_asset_denied': True,
             'foreign_org_switch_denied': True, 'viewer_restrictions': True}

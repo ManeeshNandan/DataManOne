@@ -22,7 +22,7 @@ def fixture():
                     'rollback_and_reupgrade': 'passed', 'publisher_authenticated': False, 'production_approved': False},
         'locked_dependencies': {'passed': True, 'locked_packages': 19, 'missing': [], 'unexpected': [], 'mismatched': []},
         'https_security': {'status': 'passed', 'http_security_checks': 8, 'independent_vapt': False},
-        'authenticated_portal': {'status': 'passed', **{key: True for key in ['primary_auth_mfa_gate', 'enrollment_secret_hidden', 'secure_session_cookie', 'mfa_session_rotated', 'totp_replay_rejected', 'unprovisioned_denied', 'tenant_list_and_csv_isolation', 'foreign_asset_denied', 'foreign_org_switch_denied', 'viewer_restrictions']}},
+        'authenticated_portal': {'status': 'passed', **{key: True for key in ['primary_auth_mfa_gate', 'enrollment_material_hidden', 'secure_session_cookie', 'mfa_session_rotated', 'totp_replay_rejected', 'unprovisioned_denied', 'tenant_list_and_csv_isolation', 'foreign_asset_denied', 'foreign_org_switch_denied', 'viewer_restrictions']}},
         'ha_rehearsal': {'status': 'passed', 'physical_replication': True, 'old_primary_stopped': True,
                          'promoted_standby': True, 'application_tls_reconnect': True, 'event_digest_match': True,
                          'heartbeat_write': True, 'external_fencing_verified': False, 'production_approved': False},

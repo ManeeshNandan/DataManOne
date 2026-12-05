@@ -47,7 +47,7 @@ def validate(report, version, manifest_sha256, commit, lock_count):
         'ha_rehearsal.production_approved': False,
         'authenticated_portal.status': 'passed',
         'authenticated_portal.primary_auth_mfa_gate': True,
-        'authenticated_portal.enrollment_secret_hidden': True,
+        'authenticated_portal.enrollment_material_hidden': True,
         'authenticated_portal.secure_session_cookie': True,
         'authenticated_portal.mfa_session_rotated': True,
         'authenticated_portal.totp_replay_rejected': True,
