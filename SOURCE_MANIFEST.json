@@ -13,8 +13,8 @@
       "sha256": "3fc4d6327ee3f707269ada30796f6c2cae6cfb98ae36c5a702625879c0547b05"
     },
     ".github/workflows/test.yml": {
-      "bytes": 6668,
-      "sha256": "a84be0a8576693ad39b602f03c255da56f0bc36935487e003763eff5ba999755"
+      "bytes": 7186,
+      "sha256": "9648262fb18e199ce0a6f3a89a9d085696460e17d5c03d7a6c0508f8c27a0534"
     },
     ".gitignore": {
       "bytes": 96,
@@ -33,8 +33,8 @@
       "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
     },
     "README.md": {
-      "bytes": 8060,
-      "sha256": "b242d9482a7b258dc2fde7b6a4e8162520f60a736409920c3a0d71dc4faf67a9"
+      "bytes": 8101,
+      "sha256": "fde828158e54db3290fe185ce1ed909087962104b5b72a250d5dd3d92898c415"
     },
     "SECURITY.md": {
       "bytes": 394,
@@ -161,8 +161,8 @@
       "sha256": "a9205b5c109462ca726cfe8982b70a7d1d6f8741283b629dddb7349955071d3f"
     },
     "agent/redis_acl.py": {
-      "bytes": 2553,
-      "sha256": "bfbe5167eaa1946963182c09247163a619b6b30beb6f9f462873aec237c04020"
+      "bytes": 5473,
+      "sha256": "11810b646c47ba0c73cd9cc89c343095d119f895a75e9bc5e3b21d403ecb6d3b"
     },
     "agent/release_install.py": {
       "bytes": 4059,
@@ -230,7 +230,7 @@
     },
     "ci/native_qualification.sh": {
       "bytes": 16159,
-      "sha256": "302651931c5158015ffa65d96ffd5c42b1c3578595f4220735c76ea4556e3e64"
+      "sha256": "72f15365d8f52eefbed47383d8ef7ebe3d74292d9bec6fb0851954080cdf3cf7"
     },
     "ci/oracle_probe.py": {
       "bytes": 4289,
@@ -243,6 +243,14 @@
     "ci/portal_probe.py": {
       "bytes": 8392,
       "sha256": "489bba955007bef2fea5912340aea39e8f6eff44f13b5bb19924772cad9a3e7a"
+    },
+    "ci/redis_probe.py": {
+      "bytes": 7300,
+      "sha256": "eb7fdc56006c689338a92b5fd03f3ee464288922a1e23039c7b100a5180398e2"
+    },
+    "ci/redis_qualification.sh": {
+      "bytes": 1756,
+      "sha256": "ec6170feb79c07fe681193ac3a6fa1fe4da6ad86894e2709d0e75d6d6a29d544"
     },
     "ci/reliability_probe.py": {
       "bytes": 3339,
@@ -542,7 +550,7 @@
     },
     "deploy/helm/datamanone/Chart.yaml": {
       "bytes": 177,
-      "sha256": "3b57fae0b1aff165690618e50556ffd9605b0552a74eeeff84a11831ff46a1ff"
+      "sha256": "52107eff348e5d8f92107a5f3a36b63e33ee09322dcf4e0d2bc07e8419adf958"
     },
     "deploy/helm/datamanone/templates/web.yaml": {
       "bytes": 1637,
@@ -550,7 +558,7 @@
     },
     "deploy/helm/datamanone/values.yaml": {
       "bytes": 103,
-      "sha256": "3378355ba5de46edb5a9e8d29ea18136a30fabbcbb0f7d957fee3a32d924f072"
+      "sha256": "8a9be747be38f3dfb3be5787b0b63ae33c836c3827260c6f7cddc47916e0cf5e"
     },
     "deploy/install-local.sh": {
       "bytes": 381,
@@ -562,7 +570,7 @@
     },
     "deploy/kubernetes/web.yaml": {
       "bytes": 1748,
-      "sha256": "c9e151b4e6c6249da8316d6d792327310f34cf08d72cb4a38b2ead1c6277b639"
+      "sha256": "892de1b6bdfc49dd7a64333397417ef0000f490aa32673e0110f1382f5ea8ea9"
     },
     "deploy/monitoring/alerts.example.yml": {
       "bytes": 976,
@@ -723,6 +731,10 @@
     "docs/RC28_MONGODB.md": {
       "bytes": 2209,
       "sha256": "85e259e44646e8ceb5c60ac8b61615f507dbfcc7c99a7854c7d3b996c88d0365"
+    },
+    "docs/RC29_REDIS.md": {
+      "bytes": 2484,
+      "sha256": "af9bd28ac333f4d2d9c490fe2c6e99eeccc66c5efb677e304fa6be93fb02185b"
     },
     "docs/RC2_FEATURE_STATUS.md": {
       "bytes": 1734,
@@ -1242,7 +1254,7 @@
     },
     "operations/release.py": {
       "bytes": 6822,
-      "sha256": "b5ba262317ac0d5795a861eb393dc3ab1e812bacfdc513cf6f614aba3418320d"
+      "sha256": "51d7f28c8940a02b1bb878bfc64101291d26da883bf4a60a39a0e229b6c9cbdb"
     },
     "operations/report_files.py": {
       "bytes": 3637,
@@ -1504,6 +1516,10 @@
       "bytes": 1774,
       "sha256": "8ff805e138e9def4c1cbd4f63dc20bd240f24571f06c2990fd79f43fa18d0df9"
     },
+    "tests/test_rc29.py": {
+      "bytes": 3539,
+      "sha256": "c2e8c0176116ece6f467b7c3ec377a7f7e1e8cc986126747358e122f9499fa21"
+    },
     "tests/test_rc3.py": {
       "bytes": 2896,
       "sha256": "b0a5b4ea0137b248911dbb5e82fba071bb19cc93d14e9fd3929da809938d6aeb"
@@ -1583,5 +1599,5 @@
   },
   "format": 1,
   "product": "DataManOne",
-  "version": "1.0.0-rc.28"
+  "version": "1.0.0-rc.29"
 }

@@ -198,3 +198,19 @@ jobs:
           name: mongodb-profile-connector-evidence
           path: /tmp/dmo-mongo-evidence.json
           if-no-files-found: warn
+  redis-acl-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt 'redis>=5,<7'
+      - run: bash ci/redis_qualification.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: redis-acl-connector-evidence
+          path: /tmp/dmo-redis-evidence.json
+          if-no-files-found: warn
