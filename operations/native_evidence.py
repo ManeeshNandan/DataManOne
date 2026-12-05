@@ -44,6 +44,17 @@ def validate(report, version, manifest_sha256, commit, lock_count):
         'ha_rehearsal.application_tls_reconnect': True, 'ha_rehearsal.event_digest_match': True,
         'ha_rehearsal.heartbeat_write': True, 'ha_rehearsal.external_fencing_verified': False,
         'ha_rehearsal.production_approved': False,
+        'authenticated_portal.status': 'passed',
+        'authenticated_portal.password_only_mfa_gate': True,
+        'authenticated_portal.enrollment_secret_hidden': True,
+        'authenticated_portal.secure_session_cookie': True,
+        'authenticated_portal.mfa_session_rotated': True,
+        'authenticated_portal.totp_replay_rejected': True,
+        'authenticated_portal.unprovisioned_denied': True,
+        'authenticated_portal.tenant_list_and_csv_isolation': True,
+        'authenticated_portal.foreign_asset_denied': True,
+        'authenticated_portal.foreign_org_switch_denied': True,
+        'authenticated_portal.viewer_restrictions': True,
     }.items():
         require(path, expected)
     count = report.get('restored_event_count') if isinstance(report, dict) else None

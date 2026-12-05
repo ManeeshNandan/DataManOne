@@ -123,6 +123,11 @@ token=$(probe seed)
 printf '::add-mask::%s\n' "$token"
 phase=https-security
 DMO_AGENT_TOKEN="$token" python -m ci.security_probe "$work/security.json"
+phase=authenticated-portal
+# Synthetic credentials are passed through a private file, never printed or uploaded.
+(umask 077; sudo systemd-run --quiet --wait --pipe --collect -p User=datamanone -p WorkingDirectory=/opt/datamanone -p EnvironmentFile=/etc/datamanone/server.env /opt/datamanone/.venv/bin/python -m ci.portal_probe seed > "$work/portal-actors.json")
+python -m ci.portal_probe run "$work/portal-actors.json" "$work/portal.json"
+rm -f "$work/portal-actors.json"
 phase=native-audit
 # Generate an actual pgAudit event on the isolated database, not a synthetic JSON fixture.
 sudo -u postgres psql -X -p 55431 -d dmo_monitor -v ON_ERROR_STOP=1 <<'SQL'
@@ -191,7 +196,7 @@ phase=code-switch
 # Pinned previously published source; only disposable hosted CI may perform this switch.
 previous=/opt/dmo-ci-previous
 sudo mkdir -m 0755 "$previous"
-git archive f61eb2f63d94abf28eb8e7fb0751b978e0b36a5a | sudo tar -xf - -C "$previous"
+git archive ad747bcff4afe039a7341874d55c15fc3f66b937 | sudo tar -xf - -C "$previous"
 python -m operations.upgrade_plan --previous "$previous" --candidate . > "$work/upgrade.json"
 event_digest() {
     sudo -u postgres psql -X -p "$1" -d "$2" -v ON_ERROR_STOP=1 -q -c 'COPY (SELECT row_to_json(t)::text FROM public.dam_event t ORDER BY id) TO STDOUT' | sha256sum | cut -d' ' -f1
@@ -260,7 +265,7 @@ phase=ha-rehearsal
 source ci/ha_qualification.sh
 phase=evidence
 # Export only non-secret results, not native audit logs, dumps or private keys.
-python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" "$work/lock.json" "$work/security.json" "$work/ha.json" <<'PY'
+python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" "$work/lock.json" "$work/security.json" "$work/ha.json" "$work/portal.json" <<'PY'
 import json, sys
 from pathlib import Path
 report = json.loads(Path(sys.argv[1]).read_text())
@@ -273,6 +278,7 @@ report['restored_event_digest_match'] = True
 report['locked_dependencies'] = json.loads(Path(sys.argv[6]).read_text())
 report['https_security'] = json.loads(Path(sys.argv[7]).read_text())
 report['ha_rehearsal'] = json.loads(Path(sys.argv[8]).read_text())
+report['authenticated_portal'] = json.loads(Path(sys.argv[9]).read_text())
 import os
 from operations import release
 report.update(version=release.VERSION, git_commit=os.environ['GITHUB_SHA'], manifest_sha256=release.digest(Path(release.MANIFEST)))
