@@ -203,7 +203,7 @@ phase=code-switch
 # Pinned previously published source; only disposable hosted CI may perform this switch.
 previous=/opt/dmo-ci-previous
 sudo mkdir -m 0755 "$previous"
-git archive 33066c292127633595a519860cf50269f2150b55 | sudo tar -xf - -C "$previous"
+git archive 7368f7a37a32f5f355c4aea2b38c05c3f232a145 | sudo tar -xf - -C "$previous"
 python -m operations.upgrade_plan --previous "$previous" --candidate . > "$work/upgrade.json"
 event_digest() {
     sudo -u postgres psql -X -p "$1" -d "$2" -v ON_ERROR_STOP=1 -q -c 'COPY (SELECT row_to_json(t)::text FROM public.dam_event t ORDER BY id) TO STDOUT' | sha256sum | cut -d' ' -f1

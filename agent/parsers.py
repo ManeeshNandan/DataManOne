@@ -77,7 +77,8 @@ def parse(line,format,uid):
         event['source_id']=uid
     else:
         from agent.enterprise_parsers import adapt
-        event=adapt(format,json.loads(line),uid)
+        from engine.strict_json import decode
+        event=adapt(format,decode(line.encode('utf-8'), max_bytes=1024*1024),uid)
     if event is None: return None
     validated=normalize(event)
     validated['source_id']=str(validated['source_id']); validated['occurred_at']=validated['occurred_at'].isoformat()

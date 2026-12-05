@@ -57,7 +57,7 @@ def oracle(start,end,limit):
 
 def clickhouse(start,end,limit):
     from urllib.parse import urlsplit,urlencode
-    from urllib.request import Request,build_opener,HTTPSHandler
+    from urllib.request import Request,build_opener,HTTPSHandler,ProxyHandler
     import base64,ssl
     from agent.collector import NoRedirect
     url=os.environ['DMO_SOURCE_CH_URL'];u=urlsplit(url)
@@ -69,10 +69,11 @@ def clickhouse(start,end,limit):
     params={'query':query,'param_start':start.strftime('%Y-%m-%d %H:%M:%S.%f'),'param_end':end.strftime('%Y-%m-%d %H:%M:%S.%f'),'param_limit':limit}
     auth=base64.b64encode((os.environ['DMO_SOURCE_CH_USER']+':'+os.environ['DMO_SOURCE_CH_PASSWORD']).encode()).decode()
     req=Request(url.rstrip('/')+'/?'+urlencode(params),headers={'Authorization':'Basic '+auth})
-    with build_opener(HTTPSHandler(context=ssl.create_default_context(cafile=os.getenv('DMO_SOURCE_CH_CA') or None)),NoRedirect()).open(req,timeout=30) as response:
+    with build_opener(ProxyHandler({}),HTTPSHandler(context=ssl.create_default_context(cafile=os.getenv('DMO_SOURCE_CH_CA') or None)),NoRedirect()).open(req,timeout=30) as response:
         result=response.read(20*1024*1024+1)
     if len(result)>20*1024*1024:raise ValueError('Audit result too large; narrow window')
-    return [json.loads(x) for x in result.splitlines()]
+    from engine.strict_json import decode
+    return [decode(x, max_bytes=1024*1024) for x in result.splitlines()]
 
 POLLERS={'oracle-json':oracle,'sqlserver-json':sqlserver,'clickhouse-json':clickhouse}
 

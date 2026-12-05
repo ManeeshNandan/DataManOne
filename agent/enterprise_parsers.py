@@ -40,8 +40,12 @@ def adapt(kind,r,uid):
         # JSON export of server_audit CSV fields, query argument deliberately omitted.
         return dict(source_id=uid,occurred_at=timestamp(r['timestamp']),db_user=r.get('username') or '',database=r.get('database') or '',session=str(r.get('connectionid') or ''),operation=operation(r.get('operation')),object_name=(r.get('object') or '') if r.get('operation') in ('READ','WRITE') else '',status=status(r.get('retcode')))
     if kind=='clickhouse-json':
-        # system.query_log projection only. QueryFinish indicates execution success.
-        t=r.get('type'); return dict(source_id=uid,occurred_at=timestamp(r['event_time']),db_user=r.get('user') or '',database=r.get('current_database') or '',operation=operation(r.get('query_kind')),session=str(r.get('query_id') or ''),client_ip=valid_ip(r.get('address')),rows=r.get('result_rows') if t=='QueryFinish' else None,status='success' if t=='QueryFinish' else 'failed' if t in ('ExceptionBeforeStart','ExceptionWhileProcessing') else 'unknown')
+        # system.query_log projection only. QueryStart is not an execution outcome.
+        t=r.get('type')
+        if t not in ('QueryFinish','ExceptionBeforeStart','ExceptionWhileProcessing','QueryStart'):
+            return None
+        from agent.clickhouse_audit import result_rows
+        return dict(source_id=uid,occurred_at=timestamp(r['event_time']),db_user=r.get('user') or '',database=r.get('current_database') or '',operation=operation(r.get('query_kind')),session=str(r.get('query_id') or ''),client_ip=valid_ip(r.get('address')),rows=result_rows(r.get('result_rows')) if t=='QueryFinish' else None,status='success' if t=='QueryFinish' else 'failed' if t in ('ExceptionBeforeStart','ExceptionWhileProcessing') else 'unknown')
     raise ValueError('Unsupported adapter')
 
 def valid_ip(v):

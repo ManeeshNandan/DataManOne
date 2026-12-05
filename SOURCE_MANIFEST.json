@@ -13,8 +13,8 @@
       "sha256": "3fc4d6327ee3f707269ada30796f6c2cae6cfb98ae36c5a702625879c0547b05"
     },
     ".github/workflows/test.yml": {
-      "bytes": 2462,
-      "sha256": "c1acdaee3cd4a41b064cdc93bb2acbd54be39e3b2d47f059f094585392a99417"
+      "bytes": 3308,
+      "sha256": "0c1e991818e3453b9aa076c0f419e307989c3a5abd691f00cbd7f7fe350dc9f8"
     },
     ".gitignore": {
       "bytes": 96,
@@ -33,8 +33,8 @@
       "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
     },
     "README.md": {
-      "bytes": 7914,
-      "sha256": "31d8afc87591dbf07651f32f0bb75165e319ae8594237e666347fb2fd9aa5a29"
+      "bytes": 7869,
+      "sha256": "38d0d8991ce2f262b40639f1db6e3d05b87488ffd8feb2c8bf272a6f32097fc6"
     },
     "SECURITY.md": {
       "bytes": 394,
@@ -64,6 +64,10 @@
       "bytes": 5966,
       "sha256": "c0acc9066ab3b2daab433a881cc05812634be5e29eaedd6a8e16bb44949a29ed"
     },
+    "agent/clickhouse_audit.py": {
+      "bytes": 440,
+      "sha256": "e919ea013d734d43a71e7e9e35825ca2602938ae825858a7101746a365da6f14"
+    },
     "agent/cloud_native.py": {
       "bytes": 7693,
       "sha256": "624659d60affaf1571df0d5519a752501db2a2dd8072321589c27d81f7d04db9"
@@ -85,8 +89,8 @@
       "sha256": "5404eb19ce564271c0ea931d9d6ff3dc202d2d046a5d72fe3decc8ebb7e75a39"
     },
     "agent/enterprise_parsers.py": {
-      "bytes": 4439,
-      "sha256": "c2f55af5af0cd43bcbada32cb4173e91ca69254d6bc72fa167919d277957af28"
+      "bytes": 4637,
+      "sha256": "cd234b58d3cd8eed9080593ffc0058cb712d46a227cda031b2bf3bdfdff9c1e4"
     },
     "agent/expire_leases.py": {
       "bytes": 898,
@@ -129,12 +133,12 @@
       "sha256": "1ff17ec35ae8ff8f7dbd49d22212a01338dd47a26fcde9bbb5f754628d047c5c"
     },
     "agent/parsers.py": {
-      "bytes": 4928,
-      "sha256": "096397f1460434cd9f7f0f287f0f60643c68a20d9b47fe427f30a59ebd8d1fc6"
+      "bytes": 5007,
+      "sha256": "2af9e7208d67e25a0131f4b53e793246335b480f3c5f4192db17b9ae82d67fbe"
     },
     "agent/poll_audit.py": {
-      "bytes": 8069,
-      "sha256": "4c2d0d129717f8b0ceebac95f2215947ffff4b229b372013d8466d43533d43e7"
+      "bytes": 8158,
+      "sha256": "59c56bc2b36e09a7785279a8df9618b49d0cee1604b7aee147e3cbd4479bcb19"
     },
     "agent/redis_acl.py": {
       "bytes": 2553,
@@ -160,6 +164,14 @@
       "bytes": 993,
       "sha256": "2532a4731472cdfb53def86c5ebf6e25f635bf3064679e181e7565927779f151"
     },
+    "ci/clickhouse_probe.py": {
+      "bytes": 4254,
+      "sha256": "b02b720f84dd53ca6ec677c08d8afbdd26ef453400022dc93623fb93c5016c72"
+    },
+    "ci/clickhouse_qualification.sh": {
+      "bytes": 1928,
+      "sha256": "2ae18bcc6eb2865b7394896246c0d1a8c899cc47fca77042828fdbcc847bf280"
+    },
     "ci/ha_probe.py": {
       "bytes": 1067,
       "sha256": "808f536c38602c97ff3c1789dd2af5f6b0635812a8fbc8a653e73613f4f00753"
@@ -182,7 +194,7 @@
     },
     "ci/native_qualification.sh": {
       "bytes": 16159,
-      "sha256": "d24cb6e0c73b3b588775630c5394bd283db2213ceb276b82962710df32d6d766"
+      "sha256": "d084f8e8b8b2fc824ec4c51984a8696c247ab5b755b97f2fd33513f072d2dc63"
     },
     "ci/portal_probe.py": {
       "bytes": 8392,
@@ -478,7 +490,7 @@
     },
     "deploy/helm/datamanone/Chart.yaml": {
       "bytes": 177,
-      "sha256": "6fc99a7cf3a2dc53e7d1d71b25ac6bffe867e58cf7b204c7112c2cbd88a13307"
+      "sha256": "a8e87baeb45ad5686103e1a101df179d07147db83cbad1dc0ea4e49b1df694ac"
     },
     "deploy/helm/datamanone/templates/web.yaml": {
       "bytes": 1637,
@@ -486,7 +498,7 @@
     },
     "deploy/helm/datamanone/values.yaml": {
       "bytes": 103,
-      "sha256": "9bbe3a213195d7a629202f43e817d6794928e57755dc7375b9bf3b723842e91f"
+      "sha256": "1d5d86e4347a7a927878c610858a00f4da7971dc6a2156dc8b41cb8055f82d5d"
     },
     "deploy/install-local.sh": {
       "bytes": 381,
@@ -498,7 +510,7 @@
     },
     "deploy/kubernetes/web.yaml": {
       "bytes": 1748,
-      "sha256": "eeb4888eba382ca2978f3b3b3331bf8d82bc382f113dacf0ca24144f6fb98880"
+      "sha256": "16f727ff4d76b09e267ceeb2bbd097ede85b449382b0fa95392b53b340f5a04f"
     },
     "deploy/monitoring/alerts.example.yml": {
       "bytes": 976,
@@ -639,6 +651,10 @@
     "docs/RC23_MARIADB.md": {
       "bytes": 2602,
       "sha256": "218225b3e2a20fcbc31caad410de8e2eced69d6e03c569b4c586d05bd4494f2d"
+    },
+    "docs/RC24_CLICKHOUSE.md": {
+      "bytes": 1784,
+      "sha256": "81104d6013ef2183206ae254ef8dfacb934417eb9c83b2bc6fcd36bff59f72ee"
     },
     "docs/RC2_FEATURE_STATUS.md": {
       "bytes": 1734,
@@ -1158,7 +1174,7 @@
     },
     "operations/release.py": {
       "bytes": 6822,
-      "sha256": "537bf7869f28e62a570aef98c9de2db9cb081de5cafc25746f984a57211daffe"
+      "sha256": "2c024b667779e43e5f0da34a9094374bec5954a7bb7fae14661b579cc8b8d019"
     },
     "operations/report_files.py": {
       "bytes": 3637,
@@ -1400,6 +1416,10 @@
       "bytes": 2142,
       "sha256": "eb6a3d8faa3feba641f1aa7e06317998d25bb04a762e7969bf4f476d55761cf6"
     },
+    "tests/test_rc24.py": {
+      "bytes": 2020,
+      "sha256": "72eb3abec2b7b5c6fd1aced238b37a3e47d377c65afc33d9f5d4df39b828abb9"
+    },
     "tests/test_rc3.py": {
       "bytes": 2896,
       "sha256": "b0a5b4ea0137b248911dbb5e82fba071bb19cc93d14e9fd3929da809938d6aeb"
@@ -1479,5 +1499,5 @@
   },
   "format": 1,
   "product": "DataManOne",
-  "version": "1.0.0-rc.23"
+  "version": "1.0.0-rc.24"
 }
