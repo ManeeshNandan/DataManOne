@@ -1,4 +1,4 @@
 replicas: 2
-image: datamanone:1.0.0-rc.26
+image: datamanone:1.0.0-rc.27
 existingSecret: datamanone-server
 host: security.example.org

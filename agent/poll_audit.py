@@ -18,6 +18,9 @@ def make_event(kind,row,source):
     # Identifiers must be stable across overlapping windows and restarts.
     keys={'oracle-json':('DBID','INSTANCE_ID','SESSIONID','ENTRY_ID','STATEMENT_ID','EVENT_TIMESTAMP_UTC'), 'sqlserver-json':('file_name','audit_file_offset','sequence_number','event_time'), 'clickhouse-json':('query_id','event_time','type','hostname')}
     values=[str(row[k]) for k in keys[kind]]
+    if kind=='oracle-json':
+        from agent.oracle_audit import validate_identity
+        validate_identity(row)
     if kind=='sqlserver-json' and 'sequence_group_id' in row:
         group=row['sequence_group_id']
         if not isinstance(group,str) or not re.fullmatch(r'(?:[0-9a-fA-F]{2}){1,85}',group) or not int(group,16):
@@ -47,6 +50,7 @@ def sqlserver(start,end,limit):
 
 def oracle(start,end,limit):
     import oracledb
+    from agent.oracle_audit import oracle_driver_timestamp
     # Use TCPS with certificate validation, wallet where required; no default credentials.
     query="""SELECT DBID, INSTANCE_ID, SESSIONID, ENTRY_ID, STATEMENT_ID, EVENT_TIMESTAMP_UTC,
       DBUSERNAME, ACTION_NAME, OBJECT_SCHEMA, OBJECT_NAME, RETURN_CODE, CLIENT_PROGRAM_NAME
@@ -57,7 +61,7 @@ def oracle(start,end,limit):
         with conn.cursor() as cur:
             cur.execute(query,start_time=start.replace(tzinfo=None),end_time=end.replace(tzinfo=None),max_rows=limit);names=[c[0] for c in cur.description];rows=[]
             for row in cur.fetchall():
-                item=dict(zip(names,row));item['EVENT_TIMESTAMP_UTC']=item['EVENT_TIMESTAMP_UTC'].replace(tzinfo=timezone.utc).isoformat();rows.append(item)
+                item=dict(zip(names,row));item['EVENT_TIMESTAMP_UTC']=oracle_driver_timestamp(item['EVENT_TIMESTAMP_UTC']);rows.append(item)
             return rows
 
 
@@ -89,8 +93,8 @@ def poll_window(client,kind,source,start,end,limit=5000,reader=None):
     rows=(reader or POLLERS[kind])(start,end,limit+1)
     if len(rows)>limit:raise OverflowError('Window too busy; shorten window without advancing checkpoint')
     events=[make_event(kind,r,source) for r in rows];events=[e for e in events if e]
-    if kind=='sqlserver-json' and len({e['source_id'] for e in events})!=len(events):
-        raise ValueError('Ambiguous SQL Server audit identity; checkpoint unchanged')
+    if kind in ('sqlserver-json','oracle-json') and len({e['source_id'] for e in events})!=len(events):
+        raise ValueError('Ambiguous native audit identity; checkpoint unchanged')
     for i in range(0,len(events),200):
         batch=events[i:i+200];result=client.send('events',batch)
         from agent.ack import validate_ack
