@@ -1,7 +1,4 @@
-from datetime import timedelta
 from django.core.management.base import BaseCommand
-from django.core.mail import send_mail
-from django.conf import settings
 from django.utils import timezone
 from dam.models import Notification, Organisation, Event, Delivery, RateBucket, AccessReview
 import time, os
@@ -20,13 +17,13 @@ class Command(BaseCommand):
     def run_maintenance(self, options):
         now=timezone.now()
         if options['notify']:
-            for n in Notification.objects.filter(sent_at__isnull=True,next_attempt__lte=now).select_related('alert')[:100]:
-                try:
-                    if send_mail('DataManOne security alert',f'Severity: {n.alert.severity}\nAlert reference: {n.alert.pk}\nSign in to investigate.',settings.DEFAULT_FROM_EMAIL,[n.recipient],fail_silently=False)!=1: raise RuntimeError('Email not accepted')
-                    n.sent_at=now
-                except Exception:
-                    n.attempts+=1; n.next_attempt=now+timedelta(minutes=min(1440,2**min(n.attempts,10)))
-                n.save(update_fields=['sent_at','attempts','next_attempt'])
+            from dam.notifications import drain_notifications
+            from django.core.management.base import CommandError
+            try:
+                report = drain_notifications()
+            except ValueError as exc:
+                raise CommandError('Notification transport rejected') from exc
+            self.stdout.write(f"Notifications: sent={report['sent']} retrying={report['retrying']} deferred={report['deferred']}")
         from dam.models import IdentityChallenge
         IdentityChallenge.objects.filter(expires_at__lte=now).delete()
         RateBucket.objects.filter(window__lt=int(time.time())//300-288).delete()

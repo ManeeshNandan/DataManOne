@@ -230,3 +230,19 @@ jobs:
           name: kafka-ingress-evidence
           path: /tmp/dmo-kafka-evidence.json
           if-no-files-found: warn
+  smtp-notification-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt 'aiosmtpd>=1.4.6,<2'
+      - run: bash ci/smtp_qualification.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smtp-notification-evidence
+          path: /tmp/dmo-smtp-evidence.json
+          if-no-files-found: warn
