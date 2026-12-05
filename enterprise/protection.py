@@ -49,7 +49,8 @@ BEGIN
     END IF;
     IF pg_catalog.has_table_privilege(reader.oid, '{ss}.{st}', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
         OR pg_catalog.has_any_column_privilege(reader.oid, '{ss}.{st}', 'SELECT, INSERT, UPDATE, REFERENCES')
-        OR pg_catalog.has_schema_privilege(reader.oid, '{ps}', 'CREATE')
+        OR pg_catalog.has_schema_privilege(reader.oid,
+            (SELECT oid FROM pg_catalog.pg_namespace WHERE nspname = '{protected_name}'), 'CREATE')
     THEN
         RAISE EXCEPTION 'Reader retains source privileges or protected schema CREATE';
     END IF;
@@ -59,4 +60,4 @@ COMMIT;
 -- Verify as reader: direct SELECT on source and writes to view must fail.
 -- Do not grant source access via PUBLIC, inherited roles or ownership.
 '''
-    return template.format(ss=ss, st=st, ps=ps, v=v, r=r, reader_name=reader_role, projection=', '.join(expressions))
+    return template.format(ss=ss, st=st, ps=ps, v=v, r=r, reader_name=reader_role, protected_name=protected_schema, projection=', '.join(expressions))

@@ -449,8 +449,8 @@
       "sha256": "20645420f0aeeecc887ce138bbfc8271521eb71c779e482c953a8c1b38a9a11b"
     },
     "dam/test_postgres_protection.py": {
-      "bytes": 5459,
-      "sha256": "d2175e698f95855b7d989d002fc8825838eba4ff9eac59a87aded68c6b3b4e28"
+      "bytes": 6057,
+      "sha256": "6b77e663022abf264453f32f116511a0e41c61d9416c4135864728f9f9302655"
     },
     "dam/tests.py": {
       "bytes": 30570,
@@ -793,8 +793,8 @@
       "sha256": "3bb6a2dd205832fca33c108a88b8571af5079277f8c87295805c84aebe36282d"
     },
     "docs/RC32_POSTGRES_PROTECTION.md": {
-      "bytes": 1531,
-      "sha256": "528871000a222355883574eb76a364c8ffb2c04dbcb10222ff756a7a63d0e560"
+      "bytes": 1691,
+      "sha256": "6696c968d32ebb8155d7ef8f19bc1bebea9c7c99d1e9e5123710e1fbb7aa6081"
     },
     "docs/RC3_FEATURE_STATUS.md": {
       "bytes": 1670,
@@ -1097,8 +1097,8 @@
       "sha256": "24648c1769ffb7bcfe01da323026908f3bd4582c16a42b3ad3cc73e53a60a5cc"
     },
     "enterprise/protection.py": {
-      "bytes": 3559,
-      "sha256": "0120a1333b038034b71b0b1b1194413a6852db7185040af5b04d3bdd6a7ee444"
+      "bytes": 3674,
+      "sha256": "3b0c3f34c2c04e4d4a1795ac44f7a5dde5a46e88e2d0a74530a71ce0f12eaab2"
     },
     "enterprise/query_gateway.py": {
       "bytes": 3450,
@@ -1577,8 +1577,8 @@
       "sha256": "a7f60380785591a61523bce1cd61ec94e5ed3ea3f532a08f7e36220a8a760c9e"
     },
     "tests/test_rc32.py": {
-      "bytes": 1111,
-      "sha256": "a48f63a5c91a52d48691c4ec7239d6f4c9af5bc15662957abb67797fd5d9110d"
+      "bytes": 1469,
+      "sha256": "2f36b1a678e4d3d656f47bfcc5a736b1a5c1eac68e327e5f332cdaa1f615bc5f"
     },
     "tests/test_rc4.py": {
       "bytes": 7199,

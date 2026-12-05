@@ -40,13 +40,13 @@ class NativeProtectionLab(TransactionTestCase):
                 admin.execute(sql.SQL('SET ROLE {}').format(ident(owner)))
                 table = ident(source, 'records')
                 view = ident(safe, 'masked')
-                admin.execute(sql.SQL('CREATE TABLE {} (id integer, private text, secret text)').format(table))
+                admin.execute(sql.SQL('CREATE TABLE {} (id integer, private text, restricted_value text)').format(table))
                 admin.execute(sql.SQL('INSERT INTO {} VALUES (%s,%s,%s),(%s,%s,%s)').format(table),
                               (1, 'synthetic', 'hidden', 2, None, 'hidden'))
                 admin.execute(sql.SQL('GRANT USAGE ON SCHEMA {} TO {}').format(ident(source), ident(reader)))
                 admin.execute(sql.SQL('GRANT SELECT ON {} TO {}').format(table, ident(reader)))
                 plan = protection_sql(source, 'records', safe, 'masked', reader,
-                                      {'id': 'pass', 'private': 'redact', 'secret': 'null'})
+                                      {'id': 'pass', 'private': 'redact', 'restricted_value': 'null'})
 
                 # A column grant to PUBLIC survives table-level revocation.
                 admin.execute(sql.SQL('GRANT SELECT (private) ON {} TO PUBLIC').format(table))
@@ -69,6 +69,14 @@ class NativeProtectionLab(TransactionTestCase):
                 admin.execute('RESET ROLE')
                 admin.execute(sql.SQL('REVOKE {} FROM {}').format(ident(parent), ident(reader)))
                 admin.execute(sql.SQL('SET ROLE {}').format(ident(owner)))
+
+                # CREATE on the protected schema must abort the plan as well.
+                admin.execute(sql.SQL('GRANT CREATE ON SCHEMA {} TO {}').format(ident(safe), ident(reader)))
+                with self.assertRaises(psycopg.errors.RaiseException):
+                    admin.execute(plan, prepare=False)
+                admin.execute('ROLLBACK')
+                self.assertIsNone(admin.execute('SELECT to_regclass(%s)', (safe + '.masked',)).fetchone()[0])
+                admin.execute(sql.SQL('REVOKE CREATE ON SCHEMA {} FROM {}').format(ident(safe), ident(reader)))
 
                 admin.execute(plan, prepare=False)
                 with psycopg.connect(**params, user=reader, password=password, autocommit=True) as client:

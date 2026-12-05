@@ -13,7 +13,7 @@ the generator does not revoke PUBLIC or inherited privileges automatically.
 The existing PostgreSQL 16 CI job runs the disposable Django lab test.
 It exercises a real reader login, redaction/null projection, direct read
 and view write denial, and transaction rollback when PUBLIC column access
-or non-inheriting role membership survives. CI evidence is pending until
+or non-inheriting role membership survives, or the reader has CREATE on the protected schema. The schema privilege lookup uses its catalog OID to preserve exact case and avoid quoted-name interpretation. CI evidence is pending until
 the candidate's jobs have finished. Local unit tests inspect the SQL contract.
 
 Scope: native PostgreSQL view privileges, not a transparent wire firewall,
