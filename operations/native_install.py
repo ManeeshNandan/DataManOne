@@ -46,6 +46,7 @@ WorkingDirectory=/opt/datamanone
 EnvironmentFile=/etc/datamanone/server.env
 Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/opt/datamanone/.venv/bin/python -m operations.native_install check-env --host {hostname}
+ExecStart=/opt/datamanone/.venv/bin/python -m operations.native_install check-runtime --host {hostname}
 ExecStart=/opt/datamanone/.venv/bin/python manage.py check --deploy --fail-level ERROR
 ExecStart=/opt/datamanone/.venv/bin/python manage.py makemigrations --check --dry-run
 ExecStart=/opt/datamanone/.venv/bin/python manage.py migrate --noinput
@@ -77,6 +78,46 @@ def environment_errors(env, hostname):
         errors.append('Direct federated identity requires a separately reviewed deployment profile')
     token = env.get('DMO_METRICS_TOKEN', '')
     if not re.fullmatch(r'[A-Za-z0-9_-]{32,256}', token): errors.append('Metrics token must be 32–256 URL-safe characters')
+    return errors
+
+
+def runtime_database_errors(connection):
+    """Read-only checks of the actual native database connection, not merely its settings."""
+    if connection.vendor != 'postgresql':
+        return ['Native production requires PostgreSQL']
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_is_in_recovery(), current_setting('transaction_read_only'), "
+                           "(SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()), "
+                           "(SELECT rolsuper FROM pg_roles WHERE rolname = current_user)")
+            row = cursor.fetchone()
+    except Exception:
+        return ['PostgreSQL connection or runtime check failed; inspect private database logs']
+    if row is None or len(row) != 4:
+        return ['Invalid PostgreSQL runtime response']
+    errors = []
+    if row[:2] != (False, 'off'): errors.append('PostgreSQL must be writable and not in recovery')
+    if row[2] is not True: errors.append('PostgreSQL connection must use TLS')
+    if row[3] is not False: errors.append('Application database role must not be superuser')
+    return errors
+
+
+def runtime_errors(env, hostname):
+    errors = environment_errors(env, hostname)
+    if errors:
+        return errors
+    try:
+        os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
+        import django
+        django.setup()
+        from django.conf import settings
+        from django.db import connection
+        import tempfile
+        with tempfile.NamedTemporaryFile(prefix='.dmo-write-probe-', dir=settings.STATIC_ROOT):
+            pass
+        errors.extend(runtime_database_errors(connection))
+    except Exception as exc:
+        errors.append('Native runtime initialization failed: ' + type(exc).__name__)
     return errors
 
 
@@ -140,6 +181,7 @@ def main():
     sub = parser.add_subparsers(dest='command', required=True)
     gen = sub.add_parser('bundle'); gen.add_argument('--out', required=True); gen.add_argument('--host', required=True); gen.add_argument('--cert', required=True); gen.add_argument('--key', required=True)
     val = sub.add_parser('check-env'); val.add_argument('--host', required=True)
+    runtime = sub.add_parser('check-runtime'); runtime.add_argument('--host', required=True)
     cp = sub.add_parser('copy-source'); cp.add_argument('--out', required=True)
     wh = sub.add_parser('verify-wheelhouse'); wh.add_argument('directory')
     args = parser.parse_args()
@@ -152,7 +194,8 @@ def main():
         copy_source(args.out)
         print('Verified release files copied to a new directory.')
     else:
-        errors = environment_errors(os.environ, args.host)
+        errors = (runtime_errors if args.command == 'check-runtime' else environment_errors)(os.environ, args.host)
+        if not errors: print(args.command + ': passed')
         for err in errors: print(err, file=sys.stderr)
         return int(bool(errors))
     return 0

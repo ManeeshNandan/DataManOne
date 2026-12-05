@@ -5,7 +5,25 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d /tmp/dmo-ci.XXXXXXXX)
 chmod 700 "$work"
-trap 'rm -rf -- "$work"' EXIT
+phase=provision
+finish() {
+    rc=$?
+    if (( rc != 0 )); then
+        printf '{"status":"failed","phase":"%s","exit_code":%d,"production_approved":false}\n' "$phase" "$rc" > /tmp/dmo-native-evidence.json
+        echo "Native qualification failed at: $phase (exit $rc)" >&2
+    fi
+    rm -rf -- "$work"
+    return "$rc"
+}
+trap finish EXIT
+start_service() {
+    if ! sudo systemctl start "$1"; then
+        # Disposable synthetic CI only. Never publish production service journals.
+        sudo systemctl show "$1" -p Result -p ExecMainCode -p ExecMainStatus --no-pager || true
+        sudo journalctl -u "$1" --no-pager -n 80 -o cat || true
+        return 1
+    fi
+}
 sudo apt-get update -qq
 sudo apt-get install -y postgresql-16 postgresql-client-16 postgresql-16-pgaudit nginx python3-venv openssl
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$work/tls.key" -out "$work/tls.crt" >/dev/null 2>&1
@@ -15,6 +33,7 @@ sudo install -o postgres -g postgres -m 0600 "$work/tls.key" /etc/postgresql/dmo
 ca=/etc/ssl/certs/dmo-ci-root.pem
 pw=$(openssl rand -hex 24)
 app_pw=$(openssl rand -hex 24)
+printf '::add-mask::%s\n::add-mask::%s\n' "$pw" "$app_pw"
 for name in dmo_source dmo_lab; do
     port=55431; [[ $name == dmo_source ]] || port=55432
     sudo pg_createcluster 16 "$name" --port "$port"
@@ -46,6 +65,7 @@ CREATE DATABASE datamanone OWNER dmo_app;
 CREATE DATABASE dmo_monitor;
 SQL
 # Build the actual offline wheelhouse and stage the actual production installer.
+phase=wheelhouse
 bash deploy/build-wheelhouse.sh "$work/wheels"
 DMO_CI_CONFIG="$work/server.env" DMO_CI_PASSWORD="$app_pw" python - <<'PY'
 import os
@@ -55,15 +75,27 @@ with os.fdopen(fd, 'w') as f:
     f.write(configuration('127.0.0.1', '127.0.0.1', 55431, 'datamanone', 'dmo_app', os.environ['DMO_CI_PASSWORD'], '/etc/ssl/certs/dmo-ci-root.pem', native_proxy=True))
     f.write('DMO_CI_LAB="1"\n')
 PY
+# Register only generated secret values for GitHub masking; never dump the environment.
+python - "$work/server.env" <<'PYMASK'
+import sys
+from pathlib import Path
+for line in Path(sys.argv[1]).read_text().splitlines():
+    if line.startswith(('DMO_SECRET_KEY=', 'DMO_DB_PASSWORD=', 'DMO_MFA_KEY=', 'DMO_METRICS_TOKEN=')):
+        print('::add-mask::' + line.split('=', 1)[1].strip('"'))
+PYMASK
+phase=stage
 sudo bash deploy/stage-native.sh 127.0.0.1 "$ca" /etc/ssl/private/dmo-ci-web.key "$work/server.env" "$work/wheels"
-sudo systemctl start datamanone-prepare.service
-sudo systemctl start datamanone.service
+phase=prepare
+start_service datamanone-prepare.service
+phase=web
+start_service datamanone.service
 sudo nginx -t
 sudo systemctl restart nginx
 for attempt in $(seq 1 30); do
     if curl --silent --fail --cacert "$ca" https://127.0.0.1/health/ready/ >/dev/null; then break; fi
     sleep 2
 done
+phase=https
 python -m operations.monitoring --url https://127.0.0.1/health/ready/ --ca "$ca"
 test "$(curl --silent --cacert "$ca" -o /dev/null -w '%{http_code}' https://127.0.0.1/health/metrics/)" = 403
 curl --silent --fail --cacert "$ca" https://127.0.0.1/static/app.css >/dev/null
@@ -73,7 +105,9 @@ curl --silent --fail --cacert "$ca" -H "Authorization: Bearer $metrics" https://
 probe() {
     sudo systemd-run --quiet --wait --pipe --collect -p User=datamanone -p WorkingDirectory=/opt/datamanone -p EnvironmentFile=/etc/datamanone/server.env /opt/datamanone/.venv/bin/python /opt/datamanone/ci/native_probe.py "$1"
 }
+phase=native-audit
 token=$(probe seed)
+printf '::add-mask::%s\n' "$token"
 # Generate an actual pgAudit event on the isolated database, not a synthetic JSON fixture.
 sudo -u postgres psql -X -p 55431 -d dmo_monitor -v ON_ERROR_STOP=1 <<'SQL'
 CREATE EXTENSION pgaudit;
@@ -93,6 +127,7 @@ for spool in first replay; do
     DMO_AGENT_TOKEN="$token" python -m agent.collector --server https://127.0.0.1 --ca "$ca" --logs "$work/audit.jsonl" --format pg-json --spool "$work/$spool.sqlite3" --once
 done
 probe verify
+phase=concurrent-ingestion
 # Bounded concurrency smoke test, not a production capacity claim.
 DMO_AGENT_TOKEN="$token" python - "$work/load.json" <<'PYLOAD'
 import json, os, sys, time, uuid
@@ -116,6 +151,7 @@ with ThreadPoolExecutor(max_workers=4) as pool:
 Path(sys.argv[1]).write_text(json.dumps({'unique_events':400, 'concurrent_clients':4, 'elapsed_seconds':elapsed}))
 PYLOAD
 probe verify-load
+phase=recovery
 # Guarded signed backup + restore into a separate TLS cluster, using only synthetic data.
 mkdir -m 700 "$work/backups" "$work/scratch"
 openssl genpkey -algorithm ED25519 -out "$work/signing.key"
@@ -147,6 +183,7 @@ bundle=$("${recovery[@]}" backup --service source --cluster "$source_id" --out "
 source_count=$(sudo -u postgres psql -XAtq -p 55431 -d datamanone -c 'SELECT count(*) FROM dam_event')
 lab_count=$(sudo -u postgres psql -XAtq -p 55432 -d dmo_restore_ci -c 'SELECT count(*) FROM dam_event')
 [[ $source_count == "$lab_count" && $source_count -gt 0 ]]
+phase=evidence
 # Export only non-secret results, not native audit logs, dumps or private keys.
 python - "$work/recovery.json" "$source_count" "$work/load.json" <<'PY'
 import json, sys

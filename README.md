@@ -1,6 +1,6 @@
-# DataManOne v1.0.0-rc.13
+# DataManOne v1.0.0-rc.14
 
-**Release candidate 13 — production qualification. Automated RC12 Django/PostgreSQL and security CI passed; native deployment rehearsal added in RC13. Production approval remains deployment-specific.** See [production readiness](docs/RC13_NATIVE_QUALIFICATION.md). Read [RC12 security remediation](docs/RC12_SECURITY_REMEDIATION.md). Read [RC11 production qualification](docs/RC11_PRODUCTION_GATE.md), [RC10 upgrade and security review](docs/RC10_UPGRADE.md), [feature status](docs/FEATURE_STATUS.md), and [validation](docs/VALIDATION.md). Earlier upgrade guides remain in `docs/`. Single GPL-3.0 edition, no feature paywalls.
+**Release candidate 14 — native deployment stabilization. RC13 application/security CI passed, but the native preparation service failed. RC14 adds runtime database checks and failure diagnostics. Production approval remains pending.** See [RC14 deployment stabilization](docs/RC14_DEPLOYMENT.md). See [production readiness](docs/RC13_NATIVE_QUALIFICATION.md). Read [RC12 security remediation](docs/RC12_SECURITY_REMEDIATION.md). Read [RC11 production qualification](docs/RC11_PRODUCTION_GATE.md), [RC10 upgrade and security review](docs/RC10_UPGRADE.md), [feature status](docs/FEATURE_STATUS.md), and [validation](docs/VALIDATION.md). Earlier upgrade guides remain in `docs/`. Single GPL-3.0 edition, no feature paywalls.
 
 **One platform. Complete database security as the project goal.**
 
