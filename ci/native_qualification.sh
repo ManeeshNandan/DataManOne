@@ -182,6 +182,41 @@ python -m ci.reliability_probe pending "$work/outage.sqlite3" 0
 phase=paced-load
 DMO_AGENT_TOKEN="$token" python -m ci.reliability_probe sustained "$work/reliability.json"
 probe verify-reliability
+phase=code-switch
+# Pinned previously published source; only disposable hosted CI may perform this switch.
+previous=/opt/dmo-ci-previous
+sudo mkdir -m 0755 "$previous"
+git archive 372fa951058d511ed02789dcea451e522fcf59b9 | sudo tar -xf - -C "$previous"
+python -m operations.upgrade_plan --previous "$previous" --candidate . > "$work/upgrade.json"
+event_digest() {
+    sudo -u postgres psql -X -p "$1" -d "$2" -v ON_ERROR_STOP=1 -q -c 'COPY (SELECT row_to_json(t)::text FROM public.dam_event t ORDER BY id) TO STDOUT' | sha256sum | cut -d' ' -f1
+}
+before=$(event_digest 55431 datamanone)
+config_before=$(sudo sha256sum /etc/datamanone/server.env)
+ready_version() {
+    for attempt in $(seq 1 30); do
+        if curl --silent --fail --cacert "$ca" https://127.0.0.1/health/ready/ >/dev/null; then break; fi
+        sleep 2
+    done
+    python -m operations.monitoring --url https://127.0.0.1/health/ready/ --ca "$ca"
+    pid=$(systemctl show -p MainPID --value datamanone.service)
+    [[ $(sudo readlink "/proc/$pid/cwd") == "$1" ]]
+}
+sudo systemctl stop datamanone.service
+sudo mkdir -m 0755 /etc/systemd/system/datamanone.service.d
+printf '[Service]\nWorkingDirectory=%s\n' "$previous" | sudo tee /etc/systemd/system/datamanone.service.d/ci-rollback.conf >/dev/null
+sudo systemctl daemon-reload
+start_service datamanone.service
+ready_version "$previous"
+sudo systemctl stop datamanone.service
+sudo rm /etc/systemd/system/datamanone.service.d/ci-rollback.conf
+sudo systemctl daemon-reload
+start_service datamanone.service
+ready_version /opt/datamanone
+[[ $(event_digest 55431 datamanone) == "$before" ]]
+[[ $(sudo sha256sum /etc/datamanone/server.env) == "$config_before" ]]
+probe verify-reliability
+echo 'Same-schema rollback and re-upgrade preserved event rows and configuration'
 phase=recovery
 # Guarded signed backup + restore into a separate TLS cluster, using only synthetic data.
 mkdir -m 700 "$work/backups" "$work/scratch"
@@ -214,14 +249,19 @@ bundle=$("${recovery[@]}" backup --service source --cluster "$source_id" --out "
 source_count=$(sudo -u postgres psql -XAtq -p 55431 -d datamanone -c 'SELECT count(*) FROM dam_event')
 lab_count=$(sudo -u postgres psql -XAtq -p 55432 -d dmo_restore_ci -c 'SELECT count(*) FROM dam_event')
 [[ $source_count == "$lab_count" && $source_count -gt 0 ]]
+[[ $(event_digest 55431 datamanone) == "$(event_digest 55432 dmo_restore_ci)" ]]
+echo 'Restored event rows match source digest' 
 phase=evidence
 # Export only non-secret results, not native audit logs, dumps or private keys.
-python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" <<'PY'
+python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" <<'PY'
 import json, sys
 from pathlib import Path
 report = json.loads(Path(sys.argv[1]).read_text())
 report.update(native_installer='passed', https='passed', native_pgaudit='passed', restored_event_count=int(sys.argv[2]), bounded_load=json.loads(Path(sys.argv[3]).read_text()))
 report['reliability'] = json.loads(Path(sys.argv[4]).read_text())
 report['reliability']['outage_buffered_and_recovered'] = 250
+report['upgrade'] = json.loads(Path(sys.argv[5]).read_text())
+report['upgrade']['rollback_and_reupgrade'] = 'passed'
+report['restored_event_digest_match'] = True
 Path('/tmp/dmo-native-evidence.json').write_text(json.dumps(report, indent=2)+'\n')
 PY

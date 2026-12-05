@@ -38,6 +38,16 @@ def digest(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
+def sync_directory(path):
+    """Persist directory entries on POSIX; fail rather than claim durable publication."""
+    if os.name == 'posix':
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
 def private_file(path):
     path = Path(path)
     if path.is_symlink() or not path.is_file():
@@ -204,7 +214,9 @@ def backup(client, service, destination, signing_key, expected_cluster):
                 os.fsync(f.fileno())
         import uuid
         final = destination / ('dmo-backup-' + start.strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex)
+        sync_directory(stage)
         stage.rename(final)
+        sync_directory(destination)
     return final
 
 
