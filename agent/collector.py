@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from agent.parsers import parse
 from agent.enterprise_parsers import FORMATS
 from engine.batching import encode, fit_prefix
+from engine.strict_json import decode as strict_decode
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
@@ -26,7 +27,7 @@ class Client:
         with self.opener.open(req,timeout=30) as response:
             raw=response.read(65537)
             if len(raw)>65536: raise ValueError("Collector acknowledgement too large")
-            return json.loads(raw)
+            return strict_decode(raw, max_bytes=65536)
 
 class Spool:
     def __init__(self,path):

@@ -162,6 +162,26 @@ with ThreadPoolExecutor(max_workers=4) as pool:
 Path(sys.argv[1]).write_text(json.dumps({'unique_events':400, 'concurrent_clients':4, 'elapsed_seconds':elapsed}))
 PYLOAD
 probe verify-load
+phase=collector-outage
+python -m ci.reliability_probe seed "$work/outage.jsonl"
+sudo systemctl stop datamanone.service
+[[ $(curl --silent --cacert "$ca" -o /dev/null -w '%{http_code}' https://127.0.0.1/health/ready/) == 502 ]]
+collect_outage() {
+    DMO_AGENT_TOKEN="$token" python -m agent.collector --server https://127.0.0.1 --ca "$ca" --logs "$work/outage.jsonl" --format normalized --spool "$work/outage.sqlite3" --once
+}
+if collect_outage; then echo 'Collector unexpectedly succeeded during outage' >&2; exit 1; fi
+python -m ci.reliability_probe pending "$work/outage.sqlite3" 250
+start_service datamanone.service
+for attempt in $(seq 1 30); do
+    if curl --silent --fail --cacert "$ca" https://127.0.0.1/health/ready/ >/dev/null; then break; fi
+    sleep 2
+done
+python -m operations.monitoring --url https://127.0.0.1/health/ready/ --ca "$ca"
+collect_outage
+python -m ci.reliability_probe pending "$work/outage.sqlite3" 0
+phase=paced-load
+DMO_AGENT_TOKEN="$token" python -m ci.reliability_probe sustained "$work/reliability.json"
+probe verify-reliability
 phase=recovery
 # Guarded signed backup + restore into a separate TLS cluster, using only synthetic data.
 mkdir -m 700 "$work/backups" "$work/scratch"
@@ -196,10 +216,12 @@ lab_count=$(sudo -u postgres psql -XAtq -p 55432 -d dmo_restore_ci -c 'SELECT co
 [[ $source_count == "$lab_count" && $source_count -gt 0 ]]
 phase=evidence
 # Export only non-secret results, not native audit logs, dumps or private keys.
-python - "$work/recovery.json" "$source_count" "$work/load.json" <<'PY'
+python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" <<'PY'
 import json, sys
 from pathlib import Path
 report = json.loads(Path(sys.argv[1]).read_text())
 report.update(native_installer='passed', https='passed', native_pgaudit='passed', restored_event_count=int(sys.argv[2]), bounded_load=json.loads(Path(sys.argv[3]).read_text()))
+report['reliability'] = json.loads(Path(sys.argv[4]).read_text())
+report['reliability']['outage_buffered_and_recovered'] = 250
 Path('/tmp/dmo-native-evidence.json').write_text(json.dumps(report, indent=2)+'\n')
 PY
