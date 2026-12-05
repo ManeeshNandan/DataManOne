@@ -70,6 +70,10 @@ def parse(line,format,uid):
     elif format=='mariadb-utc-csv':
         from agent.mariadb_audit import parse_record
         event=parse_record(line,uid)
+    elif format=='mysql-general-json':
+        from agent.mysql_general import adapt
+        from engine.strict_json import decode
+        event=adapt(decode(line.encode('utf-8'), max_bytes=4096),uid)
     elif format=='mysql-json': event=mysql_json(json.loads(line),uid)
     elif format=='normalized':
         event=json.loads(line)
