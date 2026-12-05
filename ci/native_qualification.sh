@@ -26,8 +26,13 @@ start_service() {
 }
 sudo apt-get update -qq
 sudo apt-get install -y postgresql-16 postgresql-client-16 postgresql-16-pgaudit nginx python3-venv openssl
-openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$work/tls.key" -out "$work/tls.crt" >/dev/null 2>&1
-sudo install -m 0644 "$work/tls.crt" /etc/ssl/certs/dmo-ci-root.pem
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=DMO disposable lab CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout "$work/ca.key" -out "$work/ca.crt" >/dev/null 2>&1
+openssl req -new -newkey rsa:2048 -nodes -subj '/CN=127.0.0.1' -keyout "$work/tls.key" -out "$work/tls.csr" >/dev/null 2>&1
+printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature,keyEncipherment' 'extendedKeyUsage=serverAuth' 'subjectAltName=IP:127.0.0.1' > "$work/tls.ext"
+openssl x509 -req -in "$work/tls.csr" -CA "$work/ca.crt" -CAkey "$work/ca.key" -CAcreateserial -days 2 -extfile "$work/tls.ext" -out "$work/tls.crt" >/dev/null 2>&1
+openssl verify -CAfile "$work/ca.crt" -verify_ip 127.0.0.1 "$work/tls.crt"
+sudo install -m 0644 "$work/ca.crt" /etc/ssl/certs/dmo-ci-root.pem
+sudo install -m 0644 "$work/tls.crt" /etc/ssl/certs/dmo-ci-server.pem
 sudo install -m 0600 "$work/tls.key" /etc/ssl/private/dmo-ci-web.key
 sudo install -o postgres -g postgres -m 0600 "$work/tls.key" /etc/postgresql/dmo-ci-db.key
 ca=/etc/ssl/certs/dmo-ci-root.pem
@@ -40,7 +45,7 @@ for name in dmo_source dmo_lab; do
     sudo tee -a "/etc/postgresql/16/$name/postgresql.conf" >/dev/null <<EOF
 listen_addresses = '127.0.0.1'
 ssl = on
-ssl_cert_file = '$ca'
+ssl_cert_file = '/etc/ssl/certs/dmo-ci-server.pem'
 ssl_key_file = '/etc/postgresql/dmo-ci-db.key'
 logging_collector = on
 log_destination = 'jsonlog'
@@ -64,6 +69,12 @@ CREATE ROLE dmo_app LOGIN PASSWORD :'pw';
 CREATE DATABASE datamanone OWNER dmo_app;
 CREATE DATABASE dmo_monitor;
 SQL
+# Independent password-authenticated TLS probe before invoking Django or systemd.
+phase=postgres-tls
+(umask 077; printf '127.0.0.1:55431:datamanone:dmo_app:%s\n' "$app_pw" > "$work/app.pgpass")
+actual=$(PGPASSFILE="$work/app.pgpass" psql -X -w -Atq -v ON_ERROR_STOP=1 "host=127.0.0.1 port=55431 dbname=datamanone user=dmo_app sslmode=verify-full sslrootcert=$ca gssencmode=disable" -c "SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()")
+[[ $actual == t ]]
+echo 'Independent PostgreSQL TLS connection passed'
 # Build the actual offline wheelhouse and stage the actual production installer.
 phase=wheelhouse
 bash deploy/build-wheelhouse.sh "$work/wheels"
@@ -84,7 +95,7 @@ for line in Path(sys.argv[1]).read_text().splitlines():
         print('::add-mask::' + line.split('=', 1)[1].strip('"'))
 PYMASK
 phase=stage
-sudo bash deploy/stage-native.sh 127.0.0.1 "$ca" /etc/ssl/private/dmo-ci-web.key "$work/server.env" "$work/wheels"
+sudo bash deploy/stage-native.sh 127.0.0.1 /etc/ssl/certs/dmo-ci-server.pem /etc/ssl/private/dmo-ci-web.key "$work/server.env" "$work/wheels"
 phase=prepare
 start_service datamanone-prepare.service
 phase=web

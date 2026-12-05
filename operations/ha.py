@@ -16,6 +16,9 @@ def database_options(env):
     if env.get('DMO_DEBUG') != '1' and sslmode != 'verify-full':
         raise ValueError('Production database TLS requires verify-full')
     opts = {'sslmode': sslmode, 'connect_timeout': timeout, 'target_session_attrs': 'read-write'}
+    if sslmode == 'verify-full':
+        # GSS encryption can otherwise take precedence over the required TLS session.
+        opts['gssencmode'] = 'disable'
     if env.get('DMO_DB_SSLROOTCERT'):
         opts['sslrootcert'] = env['DMO_DB_SSLROOTCERT']
     return {'HOST': ','.join(hosts), 'PORT': ','.join(ports), 'OPTIONS': opts,

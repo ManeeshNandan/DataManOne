@@ -1,6 +1,6 @@
-# DataManOne v1.0.0-rc.14
+# DataManOne v1.0.0-rc.15
 
-**Release candidate 14 — native deployment stabilization. RC13 application/security CI passed, but the native preparation service failed. RC14 adds runtime database checks and failure diagnostics. Production approval remains pending.** See [RC14 deployment stabilization](docs/RC14_DEPLOYMENT.md). See [production readiness](docs/RC13_NATIVE_QUALIFICATION.md). Read [RC12 security remediation](docs/RC12_SECURITY_REMEDIATION.md). Read [RC11 production qualification](docs/RC11_PRODUCTION_GATE.md), [RC10 upgrade and security review](docs/RC10_UPGRADE.md), [feature status](docs/FEATURE_STATUS.md), and [validation](docs/VALIDATION.md). Earlier upgrade guides remain in `docs/`. Single GPL-3.0 edition, no feature paywalls.
+**Release candidate 15 — native PostgreSQL TLS and connection stabilization. RC14 application/security CI passed, but native database runtime validation failed. RC15 adds isolated service home, verified TLS lab certificates and credential-safe diagnostics. Production approval remains pending.** See [RC15 database connectivity](docs/RC15_DATABASE_CONNECTIVITY.md). See [RC14 deployment stabilization](docs/RC14_DEPLOYMENT.md). See [production readiness](docs/RC13_NATIVE_QUALIFICATION.md). Read [RC12 security remediation](docs/RC12_SECURITY_REMEDIATION.md). Read [RC11 production qualification](docs/RC11_PRODUCTION_GATE.md), [RC10 upgrade and security review](docs/RC10_UPGRADE.md), [feature status](docs/FEATURE_STATUS.md), and [validation](docs/VALIDATION.md). Earlier upgrade guides remain in `docs/`. Single GPL-3.0 edition, no feature paywalls.
 
 **One platform. Complete database security as the project goal.**
 

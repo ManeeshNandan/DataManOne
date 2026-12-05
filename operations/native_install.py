@@ -45,6 +45,7 @@ Group=datamanone
 WorkingDirectory=/opt/datamanone
 EnvironmentFile=/etc/datamanone/server.env
 Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=HOME=/opt/datamanone
 ExecStart=/opt/datamanone/.venv/bin/python -m operations.native_install check-env --host {hostname}
 ExecStart=/opt/datamanone/.venv/bin/python -m operations.native_install check-runtime --host {hostname}
 ExecStart=/opt/datamanone/.venv/bin/python manage.py check --deploy --fail-level ERROR
@@ -81,6 +82,26 @@ def environment_errors(env, hostname):
     return errors
 
 
+def connection_failure_category(exc):
+    """Return fixed labels, never raw exception text or connection settings."""
+    cause = exc.__cause__ or exc
+    state = getattr(cause, 'sqlstate', None)
+    message = str(cause).lower()
+    if state == '28P01' or 'password authentication failed' in message:
+        return 'authentication'
+    if 'pg_hba.conf' in message or state == '28000':
+        return 'authentication-policy'
+    if 'certificate' in message or 'ssl error' in message or 'ssl syscall' in message or 'tls' in message:
+        return 'tls-or-certificate'
+    if 'permission denied' in message or state == '42501':
+        return 'permission'
+    if 'connection refused' in message or 'timeout' in message or 'timed out' in message or 'could not translate host' in message:
+        return 'network-or-endpoint'
+    if state and state.startswith('42'):
+        return 'database-query'
+    return 'unclassified'
+
+
 def runtime_database_errors(connection):
     """Read-only checks of the actual native database connection, not merely its settings."""
     if connection.vendor != 'postgresql':
@@ -91,8 +112,8 @@ def runtime_database_errors(connection):
                            "(SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()), "
                            "(SELECT rolsuper FROM pg_roles WHERE rolname = current_user)")
             row = cursor.fetchone()
-    except Exception:
-        return ['PostgreSQL connection or runtime check failed; inspect private database logs']
+    except Exception as exc:
+        return ['PostgreSQL connection or runtime check failed (' + connection_failure_category(exc) + '); inspect private database logs']
     if row is None or len(row) != 4:
         return ['Invalid PostgreSQL runtime response']
     errors = []
@@ -129,6 +150,8 @@ def bundle(out, hostname, cert, key):
         source = ROOT / 'deploy' / name
         if not source.exists(): source = ROOT / 'deploy/enterprise' / name
         contents[name] = source.read_text()
+        if name.endswith('.service'):
+            contents[name] = contents[name].replace('WorkingDirectory=/opt/datamanone\n', 'WorkingDirectory=/opt/datamanone\nEnvironment=HOME=/opt/datamanone\n', 1)
         if name == 'datamanone.service':
             contents[name] = contents[name].replace('ExecStart=', 'ExecStartPre=/opt/datamanone/.venv/bin/python -m operations.native_install check-env --host ' + host(hostname) + '\nExecStart=', 1)
     out = Path(out)

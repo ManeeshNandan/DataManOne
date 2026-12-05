@@ -27,7 +27,7 @@ python3 -m operations.native_install verify-wheelhouse "$wheels"
 work=$(mktemp -d); trap 'rm -rf -- "$work"' EXIT
 python3 -m operations.native_install bundle --out "$work/bundle" --host "$site" --cert "$cert" --key "$key"
 # All mutations below are explicit staging only; a failure may leave partial files for manual cleanup.
-useradd --system --user-group --no-create-home --shell /usr/sbin/nologin datamanone
+useradd --system --user-group --no-create-home --home-dir /opt/datamanone --shell /usr/sbin/nologin datamanone
 python3 -m operations.native_install copy-source --out /opt/datamanone
 python3 -m venv /opt/datamanone/.venv
 # Offline trusted wheel artifacts only; no source builds or network dependency installation.
