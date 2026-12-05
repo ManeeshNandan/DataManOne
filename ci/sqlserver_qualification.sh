@@ -53,12 +53,13 @@ marker=$(printf '%s\n' "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.fn_get_audit_fi
 sql <<'SQL' > "$work/audit.jsonl"
 SET NOCOUNT ON;
 SELECT CAST((SELECT CONVERT(varchar(33),event_time,126)+'Z' AS event_time, sequence_number, file_name, audit_file_offset,
+ CONVERT(varchar(170),sequence_group_id,2) AS sequence_group_id,
  session_server_principal_name, server_principal_name, database_name, schema_name, object_name, succeeded, session_id,
  CASE RTRIM(action_id) WHEN 'SL' THEN 'SELECT' WHEN 'IN' THEN 'INSERT' ELSE 'UNKNOWN' END AS action_name
  FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS nvarchar(4000))
 FROM sys.fn_get_audit_file('/var/opt/mssql/dmo-audit/*.sqlaudit',DEFAULT,DEFAULT)
 WHERE database_name='dmo_connector' AND object_name='sample' AND RTRIM(action_id) IN ('SL','IN')
-ORDER BY event_time,file_name,audit_file_offset,sequence_number;
+ORDER BY event_time,file_name,audit_file_offset,sequence_group_id,sequence_number;
 GO
 SQL
 DMO_DEBUG=1 DMO_VALIDATION_DIR="$work" DJANGO_SETTINGS_MODULE=config.release_test_settings python manage.py migrate --noinput

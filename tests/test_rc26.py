@@ -1,7 +1,9 @@
 import json
 import unittest
 from agent.parsers import parse
-from agent.poll_audit import make_event
+from agent.poll_audit import make_event, poll_window
+from datetime import datetime, timedelta, timezone
+from unittest.mock import Mock
 from operations.compatibility import UID, STAMP
 
 
@@ -29,3 +31,23 @@ class SQLServerOutcomeTests(unittest.TestCase):
         self.assertEqual(event, make_event('sqlserver-json',row,'lab'))
         self.assertNotIn('SYNTHETIC_QUERY_MARKER', json.dumps(event))
         self.assertEqual(event['status'],'unknown')
+
+    def test_same_buffer_distinct_sequence_groups(self):
+        row = {'file_name':'lab.sqlaudit','audit_file_offset':100,'sequence_number':1,'event_time':STAMP,'action_name':'SELECT','succeeded':True,'sequence_group_id':'AB01'}
+        first = make_event('sqlserver-json', row, 'lab')
+        self.assertEqual(first, make_event('sqlserver-json', {**row,'sequence_group_id':'ab01'}, 'lab'))
+        self.assertNotEqual(first['source_id'], make_event('sqlserver-json', {**row,'sequence_group_id':'AB02'}, 'lab')['source_id'])
+
+    def test_invalid_sequence_group_rejected(self):
+        row = {'file_name':'lab.sqlaudit','audit_file_offset':100,'sequence_number':1,'event_time':STAMP,'action_name':'SELECT'}
+        for value in (None, '', 'xyz', '00', 'a', 'ab'*86):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                make_event('sqlserver-json', {**row,'sequence_group_id':value}, 'lab')
+
+    def test_ambiguous_window_stops_before_delivery(self):
+        row = {'file_name':'lab.sqlaudit','audit_file_offset':100,'sequence_number':1,'event_time':STAMP,'action_name':'SELECT','sequence_group_id':'ab01'}
+        client = Mock()
+        start = datetime.now(timezone.utc)
+        with self.assertRaises(ValueError):
+            poll_window(client, 'sqlserver-json', 'lab', start, start+timedelta(seconds=1), reader=lambda *_: [row,row])
+        client.send.assert_not_called()

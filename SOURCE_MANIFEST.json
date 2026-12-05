@@ -145,8 +145,8 @@
       "sha256": "44109a0f715673a49fcfbe11c96e8324894ad5b67ed09e8a5b219678959d1517"
     },
     "agent/poll_audit.py": {
-      "bytes": 8197,
-      "sha256": "0b1bd2fd5901aba6fa9e6bd4468047d4ee9c4b520ed87bd5f46ef4398132fa0e"
+      "bytes": 8815,
+      "sha256": "199c6afa4f0071e3b1245d9bac57714c6d4e67d477b55098754ea4b9a159a4cb"
     },
     "agent/redis_acl.py": {
       "bytes": 2553,
@@ -229,12 +229,12 @@
       "sha256": "b6a025507b8a0c5841b8947ed91b8ef08f029e2a48c58ab62e5fe6effa864591"
     },
     "ci/sqlserver_probe.py": {
-      "bytes": 4362,
-      "sha256": "d0c6877bea19e50d717832d73cca9e769ded9d5f6657eb41e9e03cf3a766e2d6"
+      "bytes": 4806,
+      "sha256": "8d7137c3614536f1947111b221478e40c76f54f95506ea64fd38cedb5b2e1971"
     },
     "ci/sqlserver_qualification.sh": {
-      "bytes": 3233,
-      "sha256": "4c8ac26a82054b4c91db114841f4777b3359169131316b831c15f487dacad371"
+      "bytes": 3316,
+      "sha256": "ab7392f334508dbd957fa3978fc3bb73cd96e9371f0773dc4231d250a9dc2372"
     },
     "config/__init__.py": {
       "bytes": 0,
@@ -685,8 +685,8 @@
       "sha256": "c03639070e172063be099fe662a865a5c8f3b9f7229fbfc5458f27db45972fbb"
     },
     "docs/RC26_SQLSERVER.md": {
-      "bytes": 1728,
-      "sha256": "ccabbb8e2c11d44c0fb69df55017811933e4ee3fc11d7d8a4a8a5d01bb549132"
+      "bytes": 2534,
+      "sha256": "67199bc5305933e78640d9b482e3cce2bb34b0e3bc5f749bdcaa8fe810402f59"
     },
     "docs/RC2_FEATURE_STATUS.md": {
       "bytes": 1734,
@@ -1457,8 +1457,8 @@
       "sha256": "fbda3ad8de7e9eff84f2d6825c78c644c03bac97e14cf28995da8121bc594e3a"
     },
     "tests/test_rc26.py": {
-      "bytes": 1549,
-      "sha256": "ca1f009742e12ad84bf976cdfb3cd1dfb96a04c1c7920b75373314d043f263ad"
+      "bytes": 3063,
+      "sha256": "c685cf3684cb75bd1a2634ff52cc813d495cc6fe06d479da662c0ddc7fafa512"
     },
     "tests/test_rc3.py": {
       "bytes": 2896,

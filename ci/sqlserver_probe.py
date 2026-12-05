@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
-from agent.poll_audit import poll_window
+from agent.poll_audit import poll_window, make_event
 from agent.ack import validate_ack
 from engine.batching import encode
 from engine.strict_json import decode
@@ -22,6 +22,11 @@ def run(path):
     rows = [decode(line) for line in raw.splitlines() if line.strip()]
     if not 3 <= len(rows) <= 100 or not any(r.get('succeeded') is False for r in rows) or not any(r.get('succeeded') is True for r in rows):
         raise RuntimeError('Expected permitted and denied native audit records')
+    if any('sequence_group_id' not in row for row in rows):
+        raise RuntimeError('Native sequence group missing')
+    ids = {make_event('sqlserver-json', row, 'isolated-lab')['source_id'] for row in rows}
+    if len(ids) != len(rows):
+        raise RuntimeError(f'Ambiguous audit identities: {len(ids)} distinct for {len(rows)} records')
     import django
     django.setup()
     from django.conf import settings
@@ -61,7 +66,7 @@ def run(path):
         counts.append((n, client.accepted, client.duplicates))
     total = len(rows)
     if counts != [(total,total,0),(total,0,total)] or Event.objects.filter(agent=agent).count() != total:
-        raise RuntimeError('Replay accounting mismatch')
+        raise RuntimeError(f'Replay accounting mismatch: expected {total}, counts {counts}, stored {Event.objects.filter(agent=agent).count()}')
     reads = Event.objects.filter(agent=agent, operation='SELECT', object_name='dbo.sample', status='unknown')
     if not reads.exists() or not Alert.objects.filter(event__in=reads).exists() or not Event.objects.filter(agent=agent, operation='INSERT', status='unknown').exists() or Event.objects.filter(agent=agent).exclude(status='unknown').exists():
         raise RuntimeError('Expected read, insert, unknown outcomes or alert missing')

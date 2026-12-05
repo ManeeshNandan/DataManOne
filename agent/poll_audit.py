@@ -1,7 +1,7 @@
 """Bounded native audit polling, fixed projections, UTC windows, retry-safe IDs.
 No raw SQL/binds exported. Run from a dedicated audit-reader host with restricted credentials.
 """
-import argparse,json,os,uuid,time
+import argparse,json,os,uuid,time,re
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
 from agent.collector import Client
@@ -18,6 +18,11 @@ def make_event(kind,row,source):
     # Identifiers must be stable across overlapping windows and restarts.
     keys={'oracle-json':('DBID','INSTANCE_ID','SESSIONID','ENTRY_ID','STATEMENT_ID','EVENT_TIMESTAMP_UTC'), 'sqlserver-json':('file_name','audit_file_offset','sequence_number','event_time'), 'clickhouse-json':('query_id','event_time','type','hostname')}
     values=[str(row[k]) for k in keys[kind]]
+    if kind=='sqlserver-json' and 'sequence_group_id' in row:
+        group=row['sequence_group_id']
+        if not isinstance(group,str) or not re.fullmatch(r'(?:[0-9a-fA-F]{2}){1,85}',group) or not int(group,16):
+            raise ValueError('Missing or invalid SQL Server audit sequence group')
+        values.extend(['sequence-group-v2',group.lower()])
     uid=str(uuid.uuid5(uuid.NAMESPACE_URL,json.dumps([source,kind,values],separators=(',',':'))))
     return adapt(kind,row,uid)
 
@@ -25,10 +30,11 @@ def make_event(kind,row,source):
 def sqlserver(start,end,limit):
     import pyodbc
     query="""SELECT TOP (?) event_time, sequence_number, file_name, audit_file_offset,
+    CONVERT(varchar(170),sequence_group_id,2) AS sequence_group_id,
     session_server_principal_name,server_principal_name,database_name,schema_name,object_name,
     succeeded,session_id,CASE RTRIM(action_id) WHEN 'SL' THEN 'SELECT' WHEN 'IN' THEN 'INSERT' WHEN 'UP' THEN 'UPDATE' WHEN 'DL' THEN 'DELETE' WHEN 'LGIS' THEN 'LOGIN' WHEN 'LGIF' THEN 'LOGIN' ELSE 'UNKNOWN' END AS action_name
     FROM sys.fn_get_audit_file(?,DEFAULT,DEFAULT) WHERE event_time>=? AND event_time<?
-    ORDER BY event_time,file_name,audit_file_offset,sequence_number"""
+    ORDER BY event_time,file_name,audit_file_offset,sequence_group_id,sequence_number"""
     # DSN must use encryption and verify the server certificate; provision it outside DataManOne.
     connection=pyodbc.connect(os.environ['DMO_SQLSERVER_DSN'],timeout=5,autocommit=True)
     try:
@@ -83,6 +89,8 @@ def poll_window(client,kind,source,start,end,limit=5000,reader=None):
     rows=(reader or POLLERS[kind])(start,end,limit+1)
     if len(rows)>limit:raise OverflowError('Window too busy; shorten window without advancing checkpoint')
     events=[make_event(kind,r,source) for r in rows];events=[e for e in events if e]
+    if kind=='sqlserver-json' and len({e['source_id'] for e in events})!=len(events):
+        raise ValueError('Ambiguous SQL Server audit identity; checkpoint unchanged')
     for i in range(0,len(events),200):
         batch=events[i:i+200];result=client.send('events',batch)
         from agent.ack import validate_ack
