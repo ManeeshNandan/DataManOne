@@ -23,7 +23,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
       - name: web
-        image: datamanone:1.0.0-rc.27
+        image: datamanone:1.0.0-rc.28
         envFrom:
         - secretRef: {name: datamanone-server}
         ports:
