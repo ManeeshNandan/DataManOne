@@ -77,7 +77,7 @@ actual=$(PGPASSFILE="$work/app.pgpass" psql -X -w -Atq -v ON_ERROR_STOP=1 "host=
 echo 'Independent PostgreSQL TLS connection passed'
 # Build the actual offline wheelhouse and stage the actual production installer.
 phase=wheelhouse
-bash deploy/build-wheelhouse.sh "$work/wheels"
+PIP_CONSTRAINT="$PWD/locks/native-ubuntu24-py312.txt" bash deploy/build-wheelhouse.sh "$work/wheels"
 DMO_CI_CONFIG="$work/server.env" DMO_CI_PASSWORD="$app_pw" python - <<'PY'
 import os
 from operations.setup_config import configuration
@@ -96,6 +96,8 @@ for line in Path(sys.argv[1]).read_text().splitlines():
 PYMASK
 phase=stage
 sudo bash deploy/stage-native.sh 127.0.0.1 /etc/ssl/certs/dmo-ci-server.pem /etc/ssl/private/dmo-ci-web.key "$work/server.env" "$work/wheels"
+phase=locked-dependencies
+/opt/datamanone/.venv/bin/python -m operations.locked_profile locks/native-ubuntu24-py312.txt > "$work/lock.json"
 phase=prepare
 start_service datamanone-prepare.service
 phase=web
@@ -119,6 +121,9 @@ probe() {
 phase=native-audit
 token=$(probe seed)
 printf '::add-mask::%s\n' "$token"
+phase=https-security
+DMO_AGENT_TOKEN="$token" python -m ci.security_probe "$work/security.json"
+phase=native-audit
 # Generate an actual pgAudit event on the isolated database, not a synthetic JSON fixture.
 sudo -u postgres psql -X -p 55431 -d dmo_monitor -v ON_ERROR_STOP=1 <<'SQL'
 CREATE EXTENSION pgaudit;
@@ -253,7 +258,7 @@ lab_count=$(sudo -u postgres psql -XAtq -p 55432 -d dmo_restore_ci -c 'SELECT co
 echo 'Restored event rows match source digest' 
 phase=evidence
 # Export only non-secret results, not native audit logs, dumps or private keys.
-python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" <<'PY'
+python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" "$work/lock.json" "$work/security.json" <<'PY'
 import json, sys
 from pathlib import Path
 report = json.loads(Path(sys.argv[1]).read_text())
@@ -263,5 +268,7 @@ report['reliability']['outage_buffered_and_recovered'] = 250
 report['upgrade'] = json.loads(Path(sys.argv[5]).read_text())
 report['upgrade']['rollback_and_reupgrade'] = 'passed'
 report['restored_event_digest_match'] = True
+report['locked_dependencies'] = json.loads(Path(sys.argv[6]).read_text())
+report['https_security'] = json.loads(Path(sys.argv[7]).read_text())
 Path('/tmp/dmo-native-evidence.json').write_text(json.dumps(report, indent=2)+'\n')
 PY
