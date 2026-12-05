@@ -1,6 +1,6 @@
-# DataManOne v1.0.0-rc.12
+# DataManOne v1.0.0-rc.13
 
-**Release candidate 12 — CI-driven security remediation. Not approved for production.** Read [RC12 security remediation](docs/RC12_SECURITY_REMEDIATION.md). Read [RC11 production qualification](docs/RC11_PRODUCTION_GATE.md), [RC10 upgrade and security review](docs/RC10_UPGRADE.md), [feature status](docs/FEATURE_STATUS.md), and [validation](docs/VALIDATION.md). Earlier upgrade guides remain in `docs/`. Single GPL-3.0 edition, no feature paywalls.
+**Release candidate 13 — production qualification. Automated RC12 Django/PostgreSQL and security CI passed; native deployment rehearsal added in RC13. Production approval remains deployment-specific.** See [production readiness](docs/RC13_NATIVE_QUALIFICATION.md). Read [RC12 security remediation](docs/RC12_SECURITY_REMEDIATION.md). Read [RC11 production qualification](docs/RC11_PRODUCTION_GATE.md), [RC10 upgrade and security review](docs/RC10_UPGRADE.md), [feature status](docs/FEATURE_STATUS.md), and [validation](docs/VALIDATION.md). Earlier upgrade guides remain in `docs/`. Single GPL-3.0 edition, no feature paywalls.
 
 **One platform. Complete database security as the project goal.**
 
@@ -42,7 +42,7 @@ python manage.py demo_data
 python manage.py runserver 127.0.0.1:8000
 ```
 
-Visit http://127.0.0.1:8000 and log in. Demo data is explicitly synthetic, never collected from a real database. Do not run the development server on a public network. If the migration drift check fails, inspect the output and reconcile it before continuing; initial migration was generated from the model declarations without Django being installed in the build environment.
+Visit http://127.0.0.1:8000 and log in. Demo data is explicitly synthetic, never collected from a real database. Do not run the development server on a public network. If the migration drift check fails, inspect the output and reconcile it before continuing. RC12 CI passed migration consistency checks.
 
 ## Real collector workflow
 
@@ -81,9 +81,9 @@ python manage.py check
 python manage.py test dam
 ```
 
-Core tests passed at packaging. Django runtime, database integration, proxy enforcement, load and penetration tests were not executed. See `docs/VALIDATION.md`.
+RC12 GitHub CI passed Django checks, migrations, SQLite and PostgreSQL integration, Bandit and the strict Python dependency audit. RC13 adds a separate native Ubuntu qualification workflow. Check the current commit results before deployment. Independent penetration testing is still required.
 
-## Production planning
+## Production readiness and deployment
 
 Read `docs/DEPLOYMENT.md`, `docs/SECURITY.md`, `docs/FEATURE_STATUS.md` and `docs/API.md`. Templates for native Ubuntu/systemd/Nginx deployment are provided. Do not deploy to production or process real patient or customer data until a security review, integration test, failure/recovery test and capacity test are complete.
 

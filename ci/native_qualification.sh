@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# This script intentionally provisions fresh services on disposable hosted CI runners only.
+set -euo pipefail
+[[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || { echo 'Disposable GitHub-hosted runner required'; exit 2; }
+cd "$(dirname "$0")/.."
+work=$(mktemp -d /tmp/dmo-ci.XXXXXXXX)
+chmod 700 "$work"
+trap 'rm -rf -- "$work"' EXIT
+sudo apt-get update -qq
+sudo apt-get install -y postgresql-16 postgresql-client-16 postgresql-16-pgaudit nginx python3-venv openssl
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$work/tls.key" -out "$work/tls.crt" >/dev/null 2>&1
+sudo install -m 0644 "$work/tls.crt" /etc/ssl/certs/dmo-ci-root.pem
+sudo install -m 0600 "$work/tls.key" /etc/ssl/private/dmo-ci-web.key
+sudo install -o postgres -g postgres -m 0600 "$work/tls.key" /etc/postgresql/dmo-ci-db.key
+ca=/etc/ssl/certs/dmo-ci-root.pem
+pw=$(openssl rand -hex 24)
+app_pw=$(openssl rand -hex 24)
+for name in dmo_source dmo_lab; do
+    port=55431; [[ $name == dmo_source ]] || port=55432
+    sudo pg_createcluster 16 "$name" --port "$port"
+    sudo tee -a "/etc/postgresql/16/$name/postgresql.conf" >/dev/null <<EOF
+listen_addresses = '127.0.0.1'
+ssl = on
+ssl_cert_file = '$ca'
+ssl_key_file = '/etc/postgresql/dmo-ci-db.key'
+logging_collector = on
+log_destination = 'jsonlog'
+log_directory = 'log'
+log_timezone = 'UTC'
+log_connections = on
+log_disconnections = on
+shared_preload_libraries = 'pgaudit'
+EOF
+    sudo tee "/etc/postgresql/16/$name/pg_hba.conf" >/dev/null <<'EOF'
+local all postgres peer
+hostssl all all 127.0.0.1/32 scram-sha-256
+EOF
+    sudo pg_ctlcluster 16 "$name" start
+    sudo -u postgres psql -X -p "$port" -d postgres -v ON_ERROR_STOP=1 -v pw="$pw" <<'SQL'
+ALTER ROLE postgres PASSWORD :'pw';
+SQL
+done
+sudo -u postgres psql -X -p 55431 -d postgres -v ON_ERROR_STOP=1 -v pw="$app_pw" <<'SQL'
+CREATE ROLE dmo_app LOGIN PASSWORD :'pw';
+CREATE DATABASE datamanone OWNER dmo_app;
+CREATE DATABASE dmo_monitor;
+SQL
+# Build the actual offline wheelhouse and stage the actual production installer.
+bash deploy/build-wheelhouse.sh "$work/wheels"
+DMO_CI_CONFIG="$work/server.env" DMO_CI_PASSWORD="$app_pw" python - <<'PY'
+import os
+from operations.setup_config import configuration
+fd = os.open(os.environ['DMO_CI_CONFIG'], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+with os.fdopen(fd, 'w') as f:
+    f.write(configuration('127.0.0.1', '127.0.0.1', 55431, 'datamanone', 'dmo_app', os.environ['DMO_CI_PASSWORD'], '/etc/ssl/certs/dmo-ci-root.pem', native_proxy=True))
+    f.write('DMO_CI_LAB="1"\n')
+PY
+sudo bash deploy/stage-native.sh 127.0.0.1 "$ca" /etc/ssl/private/dmo-ci-web.key "$work/server.env" "$work/wheels"
+sudo systemctl start datamanone-prepare.service
+sudo systemctl start datamanone.service
+sudo nginx -t
+sudo systemctl restart nginx
+for attempt in $(seq 1 30); do
+    if curl --silent --fail --cacert "$ca" https://127.0.0.1/health/ready/ >/dev/null; then break; fi
+    sleep 2
+done
+python -m operations.monitoring --url https://127.0.0.1/health/ready/ --ca "$ca"
+test "$(curl --silent --cacert "$ca" -o /dev/null -w '%{http_code}' https://127.0.0.1/health/metrics/)" = 403
+curl --silent --fail --cacert "$ca" https://127.0.0.1/static/app.css >/dev/null
+# Read the generated token without displaying it; native service configuration remains root-private.
+metrics=$(sed -n 's/^DMO_METRICS_TOKEN="\(.*\)"$/\1/p' "$work/server.env")
+curl --silent --fail --cacert "$ca" -H "Authorization: Bearer $metrics" https://127.0.0.1/health/metrics/ | grep -q '^dmo_collectors_active '
+probe() {
+    sudo systemd-run --quiet --wait --pipe --collect -p User=datamanone -p WorkingDirectory=/opt/datamanone -p EnvironmentFile=/etc/datamanone/server.env /opt/datamanone/.venv/bin/python /opt/datamanone/ci/native_probe.py "$1"
+}
+token=$(probe seed)
+# Generate an actual pgAudit event on the isolated database, not a synthetic JSON fixture.
+sudo -u postgres psql -X -p 55431 -d dmo_monitor -v ON_ERROR_STOP=1 <<'SQL'
+CREATE EXTENSION pgaudit;
+CREATE TABLE public.dmo_ci_probe (id integer);
+INSERT INTO public.dmo_ci_probe VALUES (1);
+SET pgaudit.log_relation = on;
+SET pgaudit.log = 'read';
+SELECT id FROM public.dmo_ci_probe;
+SQL
+for attempt in $(seq 1 15); do
+    sudo find /var/lib/postgresql/16/dmo_source/log -name '*.json' -type f -exec cat {} + > "$work/audit.jsonl"
+    if grep -q 'AUDIT:.*SELECT.*public.dmo_ci_probe' "$work/audit.jsonl"; then break; fi
+    sleep 1
+done
+grep -q 'AUDIT:.*SELECT.*public.dmo_ci_probe' "$work/audit.jsonl"
+for spool in first replay; do
+    DMO_AGENT_TOKEN="$token" python -m agent.collector --server https://127.0.0.1 --ca "$ca" --logs "$work/audit.jsonl" --format pg-json --spool "$work/$spool.sqlite3" --once
+done
+probe verify
+# Bounded concurrency smoke test, not a production capacity claim.
+DMO_AGENT_TOKEN="$token" python - "$work/load.json" <<'PYLOAD'
+import json, os, sys, time, uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+from agent.collector import Client
+from agent.ack import validate_ack
+stamp = datetime.now(timezone.utc).isoformat()
+batches = [[{'source_id':str(uuid.uuid4()), 'occurred_at':stamp, 'database':'dmo_ci_load', 'operation':'SELECT', 'object_name':'public.synthetic_load'} for _ in range(100)] for _ in range(4)]
+def send(batch):
+    client = Client('https://127.0.0.1', os.environ['DMO_AGENT_TOKEN'], ca='/etc/ssl/certs/dmo-ci-root.pem')
+    return validate_ack(client.send('events', batch), len(batch))
+start = time.monotonic()
+with ThreadPoolExecutor(max_workers=4) as pool:
+    if list(pool.map(send, batches)) != [(100, 0)] * 4:
+        raise RuntimeError('Concurrent delivery failed')
+    elapsed = time.monotonic() - start
+    if list(pool.map(send, batches)) != [(0, 100)] * 4:
+        raise RuntimeError('Concurrent replay failed')
+Path(sys.argv[1]).write_text(json.dumps({'unique_events':400, 'concurrent_clients':4, 'elapsed_seconds':elapsed}))
+PYLOAD
+probe verify-load
+# Guarded signed backup + restore into a separate TLS cluster, using only synthetic data.
+mkdir -m 700 "$work/backups" "$work/scratch"
+openssl genpkey -algorithm ED25519 -out "$work/signing.key"
+chmod 600 "$work/signing.key"
+openssl pkey -in "$work/signing.key" -pubout -out "$work/verify.pem"
+(umask 077; cat > "$work/service.conf" <<EOF
+[source]
+host=127.0.0.1
+port=55431
+dbname=datamanone
+user=postgres
+sslmode=verify-full
+sslrootcert=$ca
+[lab]
+host=127.0.0.1
+port=55432
+dbname=postgres
+user=postgres
+sslmode=verify-full
+sslrootcert=$ca
+EOF
+printf '127.0.0.1:55431:*:postgres:%s\n127.0.0.1:55432:*:postgres:%s\n' "$pw" "$pw" > "$work/pgpass")
+source_id=$(sudo -u postgres psql -XAtq -p 55431 -d postgres -c 'SELECT system_identifier FROM pg_control_system()')
+lab_id=$(sudo -u postgres psql -XAtq -p 55432 -d postgres -c 'SELECT system_identifier FROM pg_control_system()')
+recovery=(python -m operations.recovery --service-file "$work/service.conf" --pass-file "$work/pgpass")
+"${recovery[@]}" topology --services source --cluster "$source_id"
+bundle=$("${recovery[@]}" backup --service source --cluster "$source_id" --out "$work/backups" --key "$work/signing.key")
+"${recovery[@]}" restore-lab --service lab --lab-cluster "$lab_id" --database dmo_restore_ci --bundle "$bundle" --public-key "$work/verify.pem" --scratch "$work/scratch" --evidence "$work/recovery.json"
+source_count=$(sudo -u postgres psql -XAtq -p 55431 -d datamanone -c 'SELECT count(*) FROM dam_event')
+lab_count=$(sudo -u postgres psql -XAtq -p 55432 -d dmo_restore_ci -c 'SELECT count(*) FROM dam_event')
+[[ $source_count == "$lab_count" && $source_count -gt 0 ]]
+# Export only non-secret results, not native audit logs, dumps or private keys.
+python - "$work/recovery.json" "$source_count" "$work/load.json" <<'PY'
+import json, sys
+from pathlib import Path
+report = json.loads(Path(sys.argv[1]).read_text())
+report.update(native_installer='passed', https='passed', native_pgaudit='passed', restored_event_count=int(sys.argv[2]), bounded_load=json.loads(Path(sys.argv[3]).read_text()))
+Path('/tmp/dmo-native-evidence.json').write_text(json.dumps(report, indent=2)+'\n')
+PY

@@ -4,6 +4,10 @@
       "bytes": 80,
       "sha256": "bebf940bf3655d8aabc84cb138d1c00518bf6c9a954fa1dadeb0bfe8ec0f238d"
     },
+    ".github/workflows/native-qualification.yml": {
+      "bytes": 666,
+      "sha256": "2e9b15182aeb35b742ac23c9732690d66d03d69fd35622e271f9aba183edef3a"
+    },
     ".github/workflows/release-validation.yml": {
       "bytes": 2084,
       "sha256": "a938c70db139ccfc07d22c953929a89ec61a7db44d527d56670f354e3a11696e"
@@ -29,8 +33,8 @@
       "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
     },
     "README.md": {
-      "bytes": 7004,
-      "sha256": "2581e412883fe0b0035c76e38e327adc1671561330b00737160c494a0569ea9f"
+      "bytes": 7257,
+      "sha256": "a9abe463f397850695732bac836b6604a6e8b3d845e47314604d4ab962535837"
     },
     "SECURITY.md": {
       "bytes": 394,
@@ -151,6 +155,14 @@
     "agent/with_vault.py": {
       "bytes": 993,
       "sha256": "2532a4731472cdfb53def86c5ebf6e25f635bf3064679e181e7565927779f151"
+    },
+    "ci/native_probe.py": {
+      "bytes": 2026,
+      "sha256": "7db80d3cfe213efd22c88d41e540bbb79ef859a2d789c080181151fc82d523fc"
+    },
+    "ci/native_qualification.sh": {
+      "bytes": 8188,
+      "sha256": "2856e86dfbc66861c13264c140eec1c9d3daa24a362324eab44de889a8b533f3"
     },
     "config/__init__.py": {
       "bytes": 0,
@@ -430,7 +442,7 @@
     },
     "deploy/helm/datamanone/Chart.yaml": {
       "bytes": 177,
-      "sha256": "6b2d182cb1a164caabcf8923afd161c3e1f8dae1911e7f430f8644c320e223ce"
+      "sha256": "129487d8c340e11267c8c93b9d923b2a911012ca41d8b0c464689025f984387c"
     },
     "deploy/helm/datamanone/templates/web.yaml": {
       "bytes": 1637,
@@ -438,7 +450,7 @@
     },
     "deploy/helm/datamanone/values.yaml": {
       "bytes": 103,
-      "sha256": "786368a293509839ff71510e1b2b2d6c1d2671f7cde067cc6f1516b755c3ac2d"
+      "sha256": "6706a89698454f6cedbf6c09d27c3b1d62b4bacb47b9463934c825784092823c"
     },
     "deploy/install-local.sh": {
       "bytes": 381,
@@ -450,7 +462,7 @@
     },
     "deploy/kubernetes/web.yaml": {
       "bytes": 1748,
-      "sha256": "2fc8dae9b44f2821c50174d864ffe47dda5e3089de6325ac34f9272f43961379"
+      "sha256": "b037a8b1df50e9a4c0a42166dcf516ab984d412e2e8ce5a3f5e6f3de2ce6bb77"
     },
     "deploy/monitoring/alerts.example.yml": {
       "bytes": 976,
@@ -527,6 +539,10 @@
     "docs/RC12_SECURITY_REMEDIATION.md": {
       "bytes": 2047,
       "sha256": "cf17ef25dcd659110a3575e4474fb551796ee896d0e71796271ed2d93632fd88"
+    },
+    "docs/RC13_NATIVE_QUALIFICATION.md": {
+      "bytes": 2247,
+      "sha256": "19149e4cd374c34e100eb08c78a37298b12c2df4150d10a78cfa83f9336d6dd1"
     },
     "docs/RC1_FEATURE_STATUS.md": {
       "bytes": 1760,
@@ -1050,7 +1066,7 @@
     },
     "operations/release.py": {
       "bytes": 6229,
-      "sha256": "d311d9e9f62017399defdbafc26eaeb8b4584dbeb458542133e6241fd93fcb11"
+      "sha256": "7e2f713d37f2c69c733f52ec4999c3a2ea2be5a7db09e70c50f8162112abc7a1"
     },
     "operations/report_files.py": {
       "bytes": 3637,
@@ -1327,5 +1343,5 @@
   },
   "format": 1,
   "product": "DataManOne",
-  "version": "1.0.0-rc.12"
+  "version": "1.0.0-rc.13"
 }
