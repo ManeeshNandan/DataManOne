@@ -5,7 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import subprocess
+import subprocess  # nosec B404 - local operator or fixed validation commands only
 import sys
 from operations.validate_release import lab_environment
 from operations.release import SKIP_DIRS
@@ -62,7 +62,7 @@ def scanner(module, args, root, env, timeout):
     if importlib.util.find_spec(module) is None:
         return {'gate':module,'status':'blocked','reason':'Scanner package unavailable'}
     try:
-        result = subprocess.run([sys.executable,'-m',module,*args],cwd=root,env=env,timeout=timeout,check=False)
+        result = subprocess.run([sys.executable,'-m',module,*args],cwd=root,env=env,timeout=timeout,check=False)  # nosec B603 - reviewed local argv, no shell
     except (OSError,subprocess.TimeoutExpired):
         return {'gate':module,'status':'blocked','reason':'Scanner could not finish'}
     return {'gate':module,'status':'passed' if result.returncode==0 else 'review_required','returncode':result.returncode}

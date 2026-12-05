@@ -6,7 +6,7 @@ import json
 import os
 import re
 import stat
-import subprocess
+import subprocess  # nosec B404 - local operator or fixed validation commands only
 import tempfile
 from pathlib import Path
 
@@ -90,7 +90,7 @@ def local_command(argv, timeout=60):
     if not isinstance(argv, list) or not 1 <= len(argv) <= 32 or any(not isinstance(x, str) or not x or '\x00' in x or len(x)>4096 for x in argv) or not Path(argv[0]).is_absolute():
         raise ValueError('Local absolute executable and bounded argument list required')
     if type(timeout) is not int or not 1 <= timeout <= 300: raise ValueError('Invalid timeout')
-    result = subprocess.run(argv, shell=False, check=False, timeout=timeout,
+    result = subprocess.run(argv, shell=False, check=False, timeout=timeout,  # nosec B603 - reviewed local argv, no shell
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if result.returncode: raise RuntimeError('Local lifecycle command failed')
 

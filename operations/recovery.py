@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - local operator or fixed validation commands only
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -112,7 +112,7 @@ class Libpq:
         if program not in {'psql','pg_dump','pg_restore','createdb'}:
             raise ValueError('Unsupported utility')
         try:
-            result = subprocess.run([program, *args], env=self.env, stdin=subprocess.DEVNULL,
+            result = subprocess.run([program, *args], env=self.env, stdin=subprocess.DEVNULL,  # nosec B603 - reviewed local argv, no shell
                                     stdout=subprocess.PIPE if output else subprocess.DEVNULL,
                                     stderr=subprocess.DEVNULL, timeout=self.timeout, check=False)
         except (OSError, subprocess.TimeoutExpired) as exc:

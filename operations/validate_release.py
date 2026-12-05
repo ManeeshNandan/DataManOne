@@ -3,7 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
-import subprocess
+import subprocess  # nosec B404 - local operator or fixed validation commands only
 import sys
 import tempfile
 import time
@@ -40,7 +40,7 @@ def run(root, timeout=300):
         for name, args in STEPS:
             start = time.monotonic()
             try:
-                result = subprocess.run([sys.executable, *args], cwd=root, env=env, timeout=timeout, check=False)
+                result = subprocess.run([sys.executable, *args], cwd=root, env=env, timeout=timeout, check=False)  # nosec B603 - reviewed local argv, no shell
                 status = 'passed' if result.returncode == 0 else ('blocked' if name == 'django_dependency' else 'failed')
                 detail = {'returncode': result.returncode}
                 if status == 'blocked':

@@ -1,6 +1,6 @@
-# DataManOne v1.0.0-rc.11
+# DataManOne v1.0.0-rc.12
 
-**Release candidate 11 — production qualification and installer hardening. Not approved for production.** Read [RC11 production qualification](docs/RC11_PRODUCTION_GATE.md), [RC10 upgrade and security review](docs/RC10_UPGRADE.md), [feature status](docs/FEATURE_STATUS.md), and [validation](docs/VALIDATION.md). Earlier upgrade guides remain in `docs/`. Single GPL-3.0 edition, no feature paywalls.
+**Release candidate 12 — CI-driven security remediation. Not approved for production.** Read [RC12 security remediation](docs/RC12_SECURITY_REMEDIATION.md). Read [RC11 production qualification](docs/RC11_PRODUCTION_GATE.md), [RC10 upgrade and security review](docs/RC10_UPGRADE.md), [feature status](docs/FEATURE_STATUS.md), and [validation](docs/VALIDATION.md). Earlier upgrade guides remain in `docs/`. Single GPL-3.0 edition, no feature paywalls.
 
 **One platform. Complete database security as the project goal.**
 

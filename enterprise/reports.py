@@ -1,6 +1,6 @@
 """Bounded, formula-safe exports; no raw SQL or secrets added."""
 from io import BytesIO
-from xml.sax.saxutils import escape
+from html import escape
 
 def cell(value):
     s='' if value is None else str(value)

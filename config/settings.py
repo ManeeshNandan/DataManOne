@@ -1,4 +1,5 @@
 import os
+from secrets import token_urlsafe
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -7,7 +8,7 @@ SECRET_KEY = os.getenv('DMO_SECRET_KEY', '')
 if not SECRET_KEY:
     if not DEBUG:
         raise ImproperlyConfigured('DMO_SECRET_KEY is required outside development')
-    SECRET_KEY = 'django-insecure-development-only-not-for-deployment'
+    SECRET_KEY = 'django-insecure-' + token_urlsafe(48)
 ALLOWED_HOSTS = [x.strip() for x in os.getenv('DMO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if x.strip()]
 CSRF_TRUSTED_ORIGINS = [x.strip() for x in os.getenv('DMO_CSRF_ORIGINS','').split(',') if x.strip()]
 INSTALLED_APPS = ['django.contrib.admin','django.contrib.auth','django.contrib.contenttypes','django.contrib.sessions','django.contrib.messages','django.contrib.staticfiles','dam.apps.DamConfig']

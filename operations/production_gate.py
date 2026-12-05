@@ -8,7 +8,7 @@ import json
 import importlib.metadata as metadata
 import os
 from pathlib import Path
-import subprocess
+import subprocess  # nosec B404 - local operator or fixed validation commands only
 import sys
 from datetime import datetime, timezone
 from operations import release, validate_release, security_review
@@ -24,7 +24,7 @@ EXTERNAL_GATES = (
 
 def command_gate(name, args, root, env, timeout):
     try:
-        result = subprocess.run([sys.executable, *args], cwd=root, env=env,
+        result = subprocess.run([sys.executable, *args], cwd=root, env=env,  # nosec B603 - reviewed local argv, no shell
                                 timeout=timeout, check=False)
         return {'gate': name, 'status': 'passed' if result.returncode == 0 else 'failed',
                 'returncode': result.returncode}

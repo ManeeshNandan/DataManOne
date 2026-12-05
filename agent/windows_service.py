@@ -1,7 +1,7 @@
 """Optional Windows SCM wrapper. Install under a dedicated, restricted account.
 No secrets on the command line. Config JSON and working directory must be ACL-protected.
 """
-import json, os, sys, subprocess
+import json, os, sys, subprocess  # nosec B404 - local service launch only
 from pathlib import Path
 
 
@@ -50,7 +50,7 @@ if os.name == "nt":
                 config_path=Path(os.environ.get('ProgramData',r'C:\ProgramData'))/'DataManOne'/'agent.json'
                 if config_path.stat().st_size>65536:raise ValueError('Configuration too large')
                 argv,env,cwd=launch_spec(json.loads(config_path.read_text(encoding='utf-8')),root)
-                child=subprocess.Popen(argv,env=env,cwd=cwd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,shell=False)
+                child=subprocess.Popen(argv,env=env,cwd=cwd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,shell=False)  # nosec B603 - reviewed local argv, no shell
                 while win32event.WaitForSingleObject(self.stop,1000)==win32event.WAIT_TIMEOUT:
                     if child.poll() is not None:raise RuntimeError('Collector exited')
             except Exception as exc:

@@ -28,6 +28,16 @@ class EnterpriseTests(unittest.TestCase):
     def test_protection(self):
         s=protection_sql('public','people','protected','people_view','reader',{'id':'pass','email':'redact','secret':'null'});self.assertIn('REVOKE ALL ON TABLE "public"."people" FROM "reader"',s);self.assertIn("'[REDACTED]'",s);self.assertIn('security_barrier=true',s)
         with self.assertRaises(ValueError):protection_sql('public','x; DROP TABLE y','protected','v','reader',{'id':'pass'})
+    def test_protection_identifier_boundaries(self):
+        args=['public','people','protected','people_view','reader',{'id':'pass'}]
+        for position in range(5):
+            for bad in ('bad"name','x;SELECT 1','a'*64,None):
+                invalid=args.copy();invalid[position]=bad
+                with self.subTest(position=position,bad=bad), self.assertRaises(ValueError):
+                    protection_sql(*invalid)
+        for columns in ({'bad"name':'pass'},{'id':'raw SQL'}):
+            with self.assertRaises(ValueError):protection_sql(*args[:5],columns)
+        self.assertIn('OFFSET 0;',protection_sql(*args))
     def test_gateway_isolation_and_parameter_contract(self):
         c={'x':{'organisation_id':1,'roles':['analyst'],'parameters':['id'],'dsn_env':'DMO_GATEWAY_DSN_X','sql':'SELECT id FROM v WHERE id=%(id)s','columns':['id']}}
         self.assertIs(authorize(c,'x',1,'analyst',{'id':1}),c['x'])

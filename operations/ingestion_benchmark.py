@@ -11,7 +11,7 @@ import math
 import os
 from pathlib import Path
 import sqlite3
-import subprocess
+import subprocess  # nosec B404 - local operator or fixed validation commands only
 import sys
 import tempfile
 import threading
@@ -126,8 +126,8 @@ def django_benchmark(count):
     with tempfile.TemporaryDirectory(prefix='dmo-django-bench-') as tmp:
         env=lab_environment(os.environ,tmp)
         # Child checks the explicit SQLite-only settings before making any writes.
-        subprocess.run([sys.executable,'manage.py','migrate','--noinput'],cwd=root,env=env,check=True,timeout=300,stdout=subprocess.DEVNULL)
-        run=subprocess.run([sys.executable,'-m','operations.ingestion_benchmark','--worker','--count',str(count)],cwd=root,env=env,check=True,timeout=900,capture_output=True,text=True)
+        subprocess.run([sys.executable,'manage.py','migrate','--noinput'],cwd=root,env=env,check=True,timeout=300,stdout=subprocess.DEVNULL)  # nosec B603 - reviewed local argv, no shell
+        run=subprocess.run([sys.executable,'-m','operations.ingestion_benchmark','--worker','--count',str(count)],cwd=root,env=env,check=True,timeout=900,capture_output=True,text=True)  # nosec B603 - reviewed local argv, no shell
         return json.loads(run.stdout)
 
 
