@@ -55,7 +55,7 @@ class EnterpriseTests(unittest.TestCase):
     def test_native_exports(self):
         t='2026-01-01T00:00:00+00:00'; cases=[
           ('oracle-json',{'EVENT_TIMESTAMP_UTC':t,'ACTION_NAME':'SELECT','DBUSERNAME':'u','RETURN_CODE':0,'SQL_TEXT':'SECRET'},'SELECT','success'),
-          ('sqlserver-json',{'event_time':t,'action_name':'SELECT','succeeded':True,'statement':'SECRET'},'SELECT','success'),
+          ('sqlserver-json',{'event_time':t,'action_name':'SELECT','succeeded':True,'statement':'SECRET'},'SELECT','unknown'),
           ('mongo-json',{'ts':{'$date':t},'atype':'authCheck','param':{'command':'find','ns':'db.t','args':{'secret':'SECRET'}},'result':0},'SELECT','unknown'),
           ('mariadb-json',{'timestamp':t,'operation':'READ','object':'t','retcode':0,'query':'SECRET'},'SELECT','success'),
           ('clickhouse-json',{'event_time':t,'type':'QueryFinish','query_kind':'Select','result_rows':7,'query':'SECRET'},'SELECT','success')]

@@ -19,7 +19,7 @@ def fixtures():
         ('mysql-json',json.dumps({'timestamp':STAMP,'class':'general','event':'status','general_data':{'sql_command':'SELECT','status':0,'query':SYNTHETIC_MARKER}}),'SELECT','success'),
         ('mariadb-json',json.dumps({'timestamp':STAMP,'operation':'READ','retcode':0,'object':'sample','query':SYNTHETIC_MARKER}),'SELECT','success'),
         ('oracle-json',json.dumps({'EVENT_TIMESTAMP_UTC':STAMP,'ACTION_NAME':'SELECT','RETURN_CODE':0,'SQL_TEXT':SYNTHETIC_MARKER}),'SELECT','success'),
-        ('sqlserver-json',json.dumps({'event_time':STAMP,'action_name':'SELECT','succeeded':False,'statement':SYNTHETIC_MARKER}),'SELECT','failed'),
+        ('sqlserver-json',json.dumps({'event_time':STAMP,'action_name':'SELECT','succeeded':False,'statement':SYNTHETIC_MARKER}),'SELECT','unknown'),
         ('mongo-json',json.dumps({'ts':STAMP,'atype':'authCheck','param':{'command':'find','ns':'lab.sample','args':SYNTHETIC_MARKER},'result':0}),'SELECT','unknown'),
         ('clickhouse-json',json.dumps({'event_time':STAMP,'type':'QueryFinish','query_kind':'Select','result_rows':7,'query':SYNTHETIC_MARKER}),'SELECT','success'),
         ('normalized',json.dumps({'occurred_at':STAMP,'operation':'SELECT','status':'unknown'}),'SELECT','unknown'),

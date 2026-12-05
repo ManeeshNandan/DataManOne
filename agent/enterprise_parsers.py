@@ -26,8 +26,10 @@ def adapt(kind,r,uid):
         return dict(source_id=uid,occurred_at=timestamp(r['EVENT_TIMESTAMP_UTC']),db_user=r.get('DBUSERNAME') or '',operation=operation(r.get('ACTION_NAME')),object_name='.'.join(x for x in (r.get('OBJECT_SCHEMA'),r.get('OBJECT_NAME')) if x),session=str(r.get('SESSIONID') or ''),status=status(r.get('RETURN_CODE')),app=r.get('CLIENT_PROGRAM_NAME') or '')
     if kind=='sqlserver-json':
         # SQL Server Audit export; action_id mapping supplied by export joining sys.dm_audit_actions.
-        code=r.get('succeeded'); code=code if isinstance(code,bool) else None
-        return dict(source_id=uid,occurred_at=timestamp(r['event_time']),db_user=r.get('session_server_principal_name') or r.get('server_principal_name') or '',database=r.get('database_name') or '',operation=operation(r.get('action_name')),object_name='.'.join(x for x in (r.get('schema_name'),r.get('object_name')) if x),client_ip=valid_ip(r.get('client_ip')),session=str(r.get('session_id') or ''),app=r.get('application_name') or '',status=status(code))
+        # SQL Server Audit succeeded is a permission check except for logins.
+        oper=operation(r.get('action_name'))
+        code=r.get('succeeded'); code=code if oper=='LOGIN' and type(code) is bool else None
+        return dict(source_id=uid,occurred_at=timestamp(r['event_time']),db_user=r.get('session_server_principal_name') or r.get('server_principal_name') or '',database=r.get('database_name') or '',operation=oper,object_name='.'.join(x for x in (r.get('schema_name'),r.get('object_name')) if x),client_ip=valid_ip(r.get('client_ip')),session=str(r.get('session_id') or ''),app=r.get('application_name') or '',status=status(code))
     if kind=='mongo-json':
         # MongoDB Enterprise audit JSON. Do not forward param.args or command documents.
         atype=r.get('atype');p=r.get('param') or {};users=r.get('users') or []; remote=r.get('remote') or {}

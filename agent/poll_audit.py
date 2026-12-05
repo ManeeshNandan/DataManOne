@@ -34,7 +34,7 @@ def sqlserver(start,end,limit):
     try:
         connection.timeout=30;cur=connection.cursor();cur.execute(query,limit,os.environ['DMO_SQLSERVER_AUDIT_GLOB'],start.replace(tzinfo=None),end.replace(tzinfo=None));names=[c[0] for c in cur.description];rows=[]
         for row in cur.fetchall():
-            item=dict(zip(names,row));item['event_time']=item['event_time'].replace(tzinfo=timezone.utc).isoformat();item['succeeded']=bool(item['succeeded']) if item['succeeded'] is not None else None;rows.append(item)
+            item=dict(zip(names,row));item['event_time']=item['event_time'].replace(tzinfo=timezone.utc).isoformat();item['succeeded']=bool(item['succeeded']) if type(item['succeeded']) in (bool,int) and item['succeeded'] in (0,1) else None;rows.append(item)
         return rows
     finally:connection.close()
 

@@ -123,3 +123,28 @@ jobs:
           name: mysql-community-connector-evidence
           path: /tmp/dmo-mysql-evidence.json
           if-no-files-found: warn
+  sqlserver-audit-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: 'CiOnly_NotProduction_2026!'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: bash ci/sqlserver_qualification.sh
+        env:
+          DMO_SQLSERVER_CONTAINER: ${{ job.services.sqlserver.id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sqlserver-native-connector-evidence
+          path: /tmp/dmo-sqlserver-evidence.json
+          if-no-files-found: warn
