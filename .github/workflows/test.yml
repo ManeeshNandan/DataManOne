@@ -58,8 +58,6 @@ jobs:
         options: >-
           --health-cmd "healthcheck.sh --connect --innodb_initialized"
           --health-interval 5s --health-timeout 5s --health-retries 20
-    env:
-      DMO_MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -67,6 +65,8 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - run: bash ci/mariadb_qualification.sh
+        env:
+          DMO_MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

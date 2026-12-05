@@ -13,8 +13,8 @@
       "sha256": "3fc4d6327ee3f707269ada30796f6c2cae6cfb98ae36c5a702625879c0547b05"
     },
     ".github/workflows/test.yml": {
-      "bytes": 2454,
-      "sha256": "c8fb3ffcba5d724b2cabad4102abfe76cd27dd6717797d99eac9d8e02f195399"
+      "bytes": 2462,
+      "sha256": "c1acdaee3cd4a41b064cdc93bb2acbd54be39e3b2d47f059f094585392a99417"
     },
     ".gitignore": {
       "bytes": 96,
