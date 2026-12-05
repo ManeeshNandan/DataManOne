@@ -1,0 +1,17 @@
+{
+  "scope": "real file collector, durable SQLite spool, local HTTP, normalization and SQLite ID-only fixture; not Django, production TLS, full audit storage or detection",
+  "events": 10000,
+  "stored_unique": 10000,
+  "pending": 0,
+  "retry_duplicates": 1,
+  "batches": 50,
+  "capture_seconds": 0.412977,
+  "delivery_seconds": 0.925881,
+  "combined_events_per_second": 7469.05,
+  "delivery_events_per_second": 10800.52,
+  "batch_latency": {
+    "p50_ms": 18.162,
+    "p95_ms": 21.691,
+    "p99_ms": 33.605
+  }
+}

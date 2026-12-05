@@ -1,0 +1,6 @@
+{
+  "scope": "single-process event normalization only; excludes ingestion, database, detection, networking and persistence",
+  "events": 100000,
+  "seconds": 1.197906,
+  "events_per_second": 83478.99
+}

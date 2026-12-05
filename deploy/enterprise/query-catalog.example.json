@@ -1,0 +1,22 @@
+{
+  "masked_records": {
+    "organisation_id": 1,
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "dsn_env": "DMO_GATEWAY_DSN_MASKED",
+    "sql": "SELECT record_id, email FROM dmo_protected.masked_records WHERE record_id = %(record_id)s LIMIT 100",
+    "parameters": [
+      "record_id"
+    ],
+    "columns": [
+      "record_id",
+      "email"
+    ],
+    "max_rows": 100,
+    "masking": {
+      "record_id": "pass"
+    }
+  }
+}

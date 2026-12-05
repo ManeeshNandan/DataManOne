@@ -1,0 +1,5 @@
+# RC5 validation
+
+165/165 standalone tests passed (148 RC4 tests plus 17 new tests). New tests use generated CA and agent key material, actual filesystem pointer switching, process exit checking and a simulated health-check failure. Signed update tests use temporary signed packages; service restart callbacks and portal heartbeat are mocked. Interrupted activation recovery is tested by constructing the durable journal and switching the pointer. The timer configuration validation is tested; systemd runtime is not.
+
+The release validation runner was executed: standalone passed, Django dependency import blocked, and subsequent application checks were not run. Installation of Django and Psycopg was attempted but the package source provided no matching Django distribution. See RC5_GATE_RESULTS.json and RC5_TEST_RESULTS.txt. No migrations, Django integration, real certificate renewal against the portal, production systemd service restart, remote CA/agent distribution, live database, cloud, failover, performance, dependency audit or independent VAPT performed. No trusted publisher signature is supplied. Not approved for production.

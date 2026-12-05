@@ -1,0 +1,22 @@
+{
+  "lock_root": "/var/lib/datamanone/maintenance",
+  "service": {
+    "restart": ["/usr/bin/systemctl", "--user", "restart", "datamanone-agent.service"],
+    "health": ["/opt/datamanone-maintenance/.venv/bin/python", "-m", "agent.healthcheck"],
+    "timeout": 60
+  },
+  "renewal": {
+    "root": "/var/lib/datamanone/identity",
+    "agent": "replace-with-registered-agent-id",
+    "ca": "/etc/datamanone/client-ca.crt",
+    "renew_days": 7,
+    "certificate": "/var/lib/datamanone/inbox/approved.crt"
+  },
+  "update": {
+    "root": "/var/lib/datamanone/agent-code",
+    "package": "/var/lib/datamanone/inbox/agent-package.zip",
+    "manifest": "/var/lib/datamanone/inbox/release.json",
+    "signature": "/var/lib/datamanone/inbox/release.sig",
+    "public_key": "/etc/datamanone/agent-release.pub"
+  }
+}

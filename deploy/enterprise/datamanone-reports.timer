@@ -1,0 +1,8 @@
+[Unit]
+Description=Process DataManOne report queue
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+Unit=datamanone-reports.service
+[Install]
+WantedBy=timers.target

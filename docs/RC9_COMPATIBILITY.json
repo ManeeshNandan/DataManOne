@@ -1,0 +1,51 @@
+{
+  "scope": "synthetic export-format compatibility; does not certify any database version or live connection",
+  "results": [
+    {
+      "format": "pg-json",
+      "status": "passed",
+      "scope": "synthetic fixture only"
+    },
+    {
+      "format": "pg-csv",
+      "status": "passed",
+      "scope": "synthetic fixture only"
+    },
+    {
+      "format": "mysql-json",
+      "status": "passed",
+      "scope": "synthetic fixture only"
+    },
+    {
+      "format": "mariadb-json",
+      "status": "passed",
+      "scope": "synthetic fixture only"
+    },
+    {
+      "format": "oracle-json",
+      "status": "passed",
+      "scope": "synthetic fixture only"
+    },
+    {
+      "format": "sqlserver-json",
+      "status": "passed",
+      "scope": "synthetic fixture only"
+    },
+    {
+      "format": "mongo-json",
+      "status": "passed",
+      "scope": "synthetic fixture only"
+    },
+    {
+      "format": "clickhouse-json",
+      "status": "passed",
+      "scope": "synthetic fixture only"
+    },
+    {
+      "format": "normalized",
+      "status": "passed",
+      "scope": "synthetic fixture only"
+    }
+  ],
+  "passed": true
+}

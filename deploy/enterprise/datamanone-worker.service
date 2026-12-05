@@ -1,0 +1,14 @@
+[Unit]
+Description=DataManOne delivery worker
+After=network-online.target
+[Service]
+User=datamanone
+Group=datamanone
+WorkingDirectory=/opt/datamanone
+EnvironmentFile=/etc/datamanone/server.env
+ExecStart=/opt/datamanone/.venv/bin/celery -A enterprise.celery_app:app worker --loglevel=INFO --concurrency=2
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

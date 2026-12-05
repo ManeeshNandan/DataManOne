@@ -1,0 +1,2 @@
+# Collector uses only Python standard library. Optional PostgreSQL inventory:
+psycopg[binary]>=3.2,<4

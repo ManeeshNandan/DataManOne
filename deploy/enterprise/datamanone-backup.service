@@ -1,0 +1,20 @@
+[Unit]
+Description=DataManOne signed PostgreSQL logical backup
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+User=dmo-backup
+Group=dmo-backup
+WorkingDirectory=/opt/datamanone
+EnvironmentFile=/etc/datamanone/backup.env
+Environment=DMO_RECOVERY_PYTHON=/opt/datamanone/.venv/bin/python
+ExecStart=/bin/bash /opt/datamanone/deploy/enterprise/backup.sh
+TimeoutStartSec=3600
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# Adapt this path to a separately mounted encrypted backup volume.
+ReadWritePaths=/var/lib/datamanone-backups

@@ -1,0 +1,11 @@
+scrape_configs:
+  - job_name: datamanone
+    scrape_interval: 60s
+    scrape_timeout: 10s
+    scheme: https
+    metrics_path: /health/metrics/
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/datamanone-token
+    static_configs:
+      - targets: ['security.example.org:443']

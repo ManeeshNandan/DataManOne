@@ -1,0 +1,31 @@
+groups:
+  - name: datamanone
+    rules:
+      - alert: DataManOneUnreachable
+        expr: up{job="datamanone"} == 0
+        for: 5m
+        labels: {severity: warning}
+      - alert: DataManOneDeliveryBacklog
+        expr: dmo_delivery_pending > 10000
+        for: 10m
+        labels: {severity: warning}
+      - alert: DataManOneStaleCollectors
+        expr: dmo_collectors_stale > 0
+        for: 10m
+        labels: {severity: warning}
+      - alert: DataManOneStalledReports
+        expr: dmo_reports_stalled > 0
+        for: 5m
+        labels: {severity: warning}
+      - alert: DataManOneDeliveryRetries
+        expr: dmo_delivery_retrying > 0
+        for: 15m
+        labels: {severity: warning}
+      - alert: DataManOneReportFailures
+        expr: dmo_reports_failed > 0
+        for: 10m
+        labels: {severity: warning}
+      - alert: DataManOneNotificationRetries
+        expr: dmo_notifications_retrying > 0
+        for: 15m
+        labels: {severity: warning}

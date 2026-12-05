@@ -1,0 +1,15 @@
+[Unit]
+Description=DataManOne delivery scheduler (one active instance)
+After=network-online.target
+[Service]
+User=datamanone
+Group=datamanone
+WorkingDirectory=/opt/datamanone
+EnvironmentFile=/etc/datamanone/server.env
+StateDirectory=datamanone
+ExecStart=/opt/datamanone/.venv/bin/celery -A enterprise.celery_app:app beat --loglevel=INFO --schedule=/var/lib/datamanone/celerybeat-schedule
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

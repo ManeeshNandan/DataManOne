@@ -1,0 +1,68 @@
+# Deployment template: replace image and supply external PostgreSQL / secret.
+# Run migrations and collectstatic in a separately reviewed release job before rollout.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datamanone-web
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  minReadySeconds: 10
+  progressDeadlineSeconds: 600
+  selector:
+    matchLabels: {app: datamanone-web}
+  template:
+    metadata:
+      labels: {app: datamanone-web}
+    spec:
+      terminationGracePeriodSeconds: 120
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: web
+        image: datamanone:1.0.0-rc.11
+        envFrom:
+        - secretRef: {name: datamanone-server}
+        ports:
+        - containerPort: 8010
+        readinessProbe:
+          httpGet:
+            path: /health/ready/
+            port: 8010
+            httpHeaders:
+            - name: Host
+              value: security.example.org
+            - name: X-Forwarded-Proto
+              value: https
+          periodSeconds: 15
+          timeoutSeconds: 5
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 10001
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+        resources:
+          requests: {cpu: 250m, memory: 256Mi}
+          limits: {cpu: '2', memory: 2Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: datamanone-web
+spec:
+  selector: {app: datamanone-web}
+  ports:
+  - port: 8010
+    targetPort: 8010
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: datamanone-web
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: datamanone-web}

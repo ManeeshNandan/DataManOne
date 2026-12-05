@@ -1,0 +1,18 @@
+# Deployment planning — native Ubuntu
+
+Development is SQLite; use PostgreSQL for a server deployment. The project includes example systemd and Nginx files, not an automatic production installer. Review every placeholder and your local service paths. Avoid exposing the application directly.
+
+1. Provision a dedicated Linux service user `datamanone`, a root-owned `/opt/datamanone` source directory and a venv. Install dependencies from a trusted source. Keep the application code read-only for the service account.
+2. Provision a dedicated PostgreSQL database and restricted service role; enable TLS with a trusted certificate. Do not use your monitored production database as the central event store. Install the DB CA certificate. Keep DB connections on a private network.
+3. Generate a high-entropy `DMO_SECRET_KEY` (`python -c 'import secrets; print(secrets.token_urlsafe(64))'`). Copy `deploy/env.example` to `/etc/datamanone/server.env`, replace all placeholders, set permissions 0600. Run management commands using that environment (e.g. root securely loads the environment then switches to service user). Set `DMO_TRUST_PROXY=1` only behind the sample trusted proxy that overwrites forwarding headers. Configure a real SMTP account if email alerts are used.
+4. Run `python manage.py check --deploy`, review warnings, `python manage.py makemigrations --check --dry-run`, `python manage.py migrate`, `python manage.py collectstatic --noinput`, then create a superuser. Test login and tenant access.
+5. Adapt and install `deploy/datamanone.service`, `datamanone-maintenance.service` and `datamanone-maintenance.timer` in `/etc/systemd/system/`. Use `systemctl daemon-reload`, then enable the service and timer. Notification maintenance runs one instance at a time; default timer does not purge data.
+6. Adapt `deploy/nginx.conf.example` to your domain, certificates and installation paths. Validate `nginx -t` before reloading. Open inbound HTTPS (443) only for intended clients and agents; keep internal Gunicorn port 8010 and PostgreSQL private. HTTP 80 is optional for redirection/certificate management. Restrict administrative access.
+7. Enroll agents from the portal. On monitored hosts, grant a dedicated agent account read-only access to the audit log path; do not make logs world-readable. Adapt `deploy/datamanone-agent.service`, store the token in protected `/etc/datamanone/agent.env`, and test against a lab DB. Ensure sufficient spool disk, monitor rejected logs and offline events.
+8. Review retention, archive and legal hold before enabling `python manage.py maintenance --purge`. Each run removes up to 10,000 expired events per organisation, leaving linked alerts with a null event reference; no automatic archive exists. Do not enable purge until backups and retention obligations are reviewed. Restore tests and protected external backup storage are mandatory for production planning.
+
+## Scale and resilience
+
+The supplied build stores events in PostgreSQL and processes rules synchronously on ingestion. No ClickHouse, Kafka, Celery, multi-node HA or clustering is implemented in this version. The service templates are illustrative and untested here. Benchmark event throughput and retention before production. Use an external encrypted backup strategy, disk and collector queue monitoring, and an explicit restore plan. Production identity federation, MFA, mTLS, immutable storage and hardened firewall enforcement remain future work.
+
+**Current-release note:** This document contains historical deployment guidance. Consult [FEATURE_STATUS.md](FEATURE_STATUS.md), [RC7_UPGRADE.md](RC7_UPGRADE.md) and the RC6 retention guide before deployment; the older purge and feature descriptions above are superseded.

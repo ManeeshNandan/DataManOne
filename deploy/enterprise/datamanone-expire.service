@@ -1,0 +1,10 @@
+[Unit]
+Description=Expire database access independently of central portal
+[Service]
+Type=oneshot
+User=datamanone
+WorkingDirectory=/opt/datamanone
+EnvironmentFile=/etc/datamanone/target-lease.env
+ExecStart=/opt/datamanone/.venv/bin/python -m agent.expire_leases
+NoNewPrivileges=true
+PrivateTmp=true

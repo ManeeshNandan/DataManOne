@@ -1,0 +1,13 @@
+[Unit]
+Description=Restricted PostgreSQL protocol gateway (allowlisted read-only queries)
+After=network-online.target
+[Service]
+User=datamanone
+WorkingDirectory=/opt/datamanone
+EnvironmentFile=/etc/datamanone/wire.env
+ExecStart=/opt/datamanone/.venv/bin/python -m wire.postgres --catalog /etc/datamanone/wire-catalog.json --cert /etc/datamanone/server.pem --key /etc/datamanone/server.key --ca /etc/datamanone/client-ca.pem
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,195 @@
+{
+  "title": "DataManOne Operations",
+  "uid": "datamanone-operations",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "label": "Prometheus"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Collector health",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "dmo_collectors_active",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        },
+        {
+          "refId": "B",
+          "expr": "dmo_collectors_recent",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        },
+        {
+          "refId": "C",
+          "expr": "dmo_collectors_stale",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "External delivery queue",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "dmo_delivery_pending",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        },
+        {
+          "refId": "B",
+          "expr": "dmo_delivery_due",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        },
+        {
+          "refId": "C",
+          "expr": "dmo_delivery_retrying",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Report processing",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "dmo_reports_queued",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        },
+        {
+          "refId": "B",
+          "expr": "dmo_reports_running",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        },
+        {
+          "refId": "C",
+          "expr": "dmo_reports_stalled",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        },
+        {
+          "refId": "D",
+          "expr": "dmo_reports_failed",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Notification backlog",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "dmo_notifications_pending",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        },
+        {
+          "refId": "B",
+          "expr": "dmo_notifications_retrying",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Open security alerts",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "dmo_alerts_open",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Scrape availability",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"datamanone\"}",
+          "legendFormat": "{{__name__}} \u00b7 {{instance}}"
+        }
+      ]
+    }
+  ]
+}

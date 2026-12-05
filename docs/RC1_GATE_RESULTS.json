@@ -1,0 +1,41 @@
+{
+  "scope": "isolated SQLite development lab only",
+  "gates": [
+    {
+      "gate": "standalone",
+      "status": "passed",
+      "seconds": 4.315
+    },
+    {
+      "gate": "django_check",
+      "status": "failed",
+      "seconds": 0.818
+    },
+    {
+      "gate": "migration_drift",
+      "status": "not_run"
+    },
+    {
+      "gate": "migrate",
+      "status": "not_run"
+    },
+    {
+      "gate": "django_tests",
+      "status": "not_run"
+    },
+    {
+      "gate": "collectstatic",
+      "status": "not_run"
+    }
+  ],
+  "development_gates_passed": false,
+  "production_approved": false,
+  "unverified_external_gates": [
+    "live PostgreSQL and collectors",
+    "proxy interoperability",
+    "cloud services",
+    "HA and recovery",
+    "performance",
+    "independent VAPT"
+  ]
+}

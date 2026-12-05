@@ -1,0 +1,4 @@
+replicas: 2
+image: datamanone:1.0.0-rc.11
+existingSecret: datamanone-server
+host: security.example.org
