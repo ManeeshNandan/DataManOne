@@ -6,6 +6,7 @@ import re
 from engine.strict_json import decode
 from operations import release
 from operations.locked_profile import read_lock
+from operations.capacity import measure
 
 
 def validate(report, version, manifest_sha256, commit, lock_count):
@@ -29,7 +30,7 @@ def validate(report, version, manifest_sha256, commit, lock_count):
         'status': 'lab_restore_completed', 'restored_event_digest_match': True,
         'production_approved': False, 'application_validated': False,
         'bounded_load.unique_events': 400, 'bounded_load.concurrent_clients': 4,
-        'reliability.unique_events': 4000, 'reliability.replayed_events': 400,
+        'reliability.unique_events': 12000, 'reliability.replayed_events': 400,
         'reliability.concurrent_clients': 4, 'reliability.outage_buffered_and_recovered': 250,
         'reliability.production_capacity_verified': False,
         'upgrade.candidate': version, 'upgrade.changed_contract_files': [],
@@ -45,7 +46,7 @@ def validate(report, version, manifest_sha256, commit, lock_count):
         'ha_rehearsal.heartbeat_write': True, 'ha_rehearsal.external_fencing_verified': False,
         'ha_rehearsal.production_approved': False,
         'authenticated_portal.status': 'passed',
-        'authenticated_portal.password_only_mfa_gate': True,
+        'authenticated_portal.primary_auth_mfa_gate': True,
         'authenticated_portal.enrollment_secret_hidden': True,
         'authenticated_portal.secure_session_cookie': True,
         'authenticated_portal.mfa_session_rotated': True,
@@ -58,10 +59,17 @@ def validate(report, version, manifest_sha256, commit, lock_count):
     }.items():
         require(path, expected)
     count = report.get('restored_event_count') if isinstance(report, dict) else None
-    if type(count) is not int or count < 4651:
+    if type(count) is not int or count < 12654:
         failures.append('restored_event_count')
     else:
         require('counts.events', count)
+    try:
+        capacity = report['capacity']
+        expected_capacity = measure(capacity['before'], capacity['after'], 12000)
+        if capacity != expected_capacity:
+            failures.append('capacity.consistency')
+    except (KeyError, TypeError, ValueError):
+        failures.append('capacity.measurement')
     return {'version': version, 'git_commit': commit, 'manifest_sha256': manifest_sha256,
             'native_evidence_consistent': not failures, 'failed_fields': failures,
             'scope': 'Consistency check of disposable CI evidence, not independent authentication',

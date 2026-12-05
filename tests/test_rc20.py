@@ -1,5 +1,6 @@
 import unittest
 from operations.native_evidence import validate
+from operations.capacity import measure
 
 VERSION = '1.0.0-rc.20'
 COMMIT = 'a' * 40
@@ -12,15 +13,16 @@ def fixture():
         'native_installer': 'passed', 'https': 'passed', 'native_pgaudit': 'passed',
         'status': 'lab_restore_completed', 'restored_event_digest_match': True,
         'production_approved': False, 'application_validated': False,
-        'restored_event_count': 4675, 'counts': {'events': 4675},
+        'restored_event_count': 12675, 'counts': {'events': 12675},
+        'capacity': measure({'events': 675, 'event_bytes': 100000, 'database_bytes': 2000000, 'wal_position': 1000000}, {'events': 12675, 'event_bytes': 5000000, 'database_bytes': 9000000, 'wal_position': 10000000}, 12000),
         'bounded_load': {'unique_events': 400, 'concurrent_clients': 4},
-        'reliability': {'unique_events': 4000, 'replayed_events': 400, 'concurrent_clients': 4,
+        'reliability': {'unique_events': 12000, 'replayed_events': 400, 'concurrent_clients': 4,
                         'outage_buffered_and_recovered': 250, 'production_capacity_verified': False},
         'upgrade': {'candidate': VERSION, 'changed_contract_files': [], 'same_schema_code_switch_candidate': True,
                     'rollback_and_reupgrade': 'passed', 'publisher_authenticated': False, 'production_approved': False},
         'locked_dependencies': {'passed': True, 'locked_packages': 19, 'missing': [], 'unexpected': [], 'mismatched': []},
         'https_security': {'status': 'passed', 'http_security_checks': 8, 'independent_vapt': False},
-        'authenticated_portal': {'status': 'passed', **{key: True for key in ['password_only_mfa_gate', 'enrollment_secret_hidden', 'secure_session_cookie', 'mfa_session_rotated', 'totp_replay_rejected', 'unprovisioned_denied', 'tenant_list_and_csv_isolation', 'foreign_asset_denied', 'foreign_org_switch_denied', 'viewer_restrictions']}},
+        'authenticated_portal': {'status': 'passed', **{key: True for key in ['primary_auth_mfa_gate', 'enrollment_secret_hidden', 'secure_session_cookie', 'mfa_session_rotated', 'totp_replay_rejected', 'unprovisioned_denied', 'tenant_list_and_csv_isolation', 'foreign_asset_denied', 'foreign_org_switch_denied', 'viewer_restrictions']}},
         'ha_rehearsal': {'status': 'passed', 'physical_replication': True, 'old_primary_stopped': True,
                          'promoted_standby': True, 'application_tls_reconnect': True, 'event_digest_match': True,
                          'heartbeat_write': True, 'external_fencing_verified': False, 'production_approved': False},

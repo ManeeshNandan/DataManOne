@@ -33,11 +33,11 @@ def main():
         print('400 unique concurrent-load events verified')
     elif sys.argv[1:] == ['verify-reliability']:
         agent = Agent.objects.get(name='CI collector')
-        for database, count in [('dmo_ci_outage', 250), ('dmo_ci_sustained', 4000)]:
+        for database, count in [('dmo_ci_outage', 250), ('dmo_ci_sustained', 12000)]:
             rows = list(Event.objects.filter(agent=agent, database=database).values_list('object_name', flat=True))
             if len(rows) != count or set(rows) != {f'public.probe_{i}' for i in range(count)}:
                 raise RuntimeError('Reliability event integrity check failed: ' + database)
-        print('All 4250 reliability events present exactly once')
+        print('All 12250 reliability events present exactly once')
     else:
         raise ValueError('Expected seed, verify, verify-load or verify-reliability')
 

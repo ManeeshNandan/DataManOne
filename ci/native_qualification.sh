@@ -190,13 +190,20 @@ python -m operations.monitoring --url https://127.0.0.1/health/ready/ --ca "$ca"
 collect_outage
 python -m ci.reliability_probe pending "$work/outage.sqlite3" 0
 phase=paced-load
+# Fixed read-only aggregate query; no patient data or SQL audit contents exported.
+capacity_snapshot() {
+    sudo -u postgres psql -XAtq -v ON_ERROR_STOP=1 -p 55431 -d datamanone -c "SELECT json_build_object('events', (SELECT count(*) FROM public.dam_event), 'event_bytes', pg_total_relation_size('public.dam_event'), 'database_bytes', pg_database_size(current_database()), 'wal_position', pg_wal_lsn_diff(pg_current_wal_insert_lsn(), '0/0')::bigint)"
+}
+capacity_snapshot > "$work/capacity-before.json"
 DMO_AGENT_TOKEN="$token" python -m ci.reliability_probe sustained "$work/reliability.json"
 probe verify-reliability
+capacity_snapshot > "$work/capacity-after.json"
+python -m operations.capacity --before "$work/capacity-before.json" --after "$work/capacity-after.json" --out "$work/capacity.json" --events 12000
 phase=code-switch
 # Pinned previously published source; only disposable hosted CI may perform this switch.
 previous=/opt/dmo-ci-previous
 sudo mkdir -m 0755 "$previous"
-git archive ad747bcff4afe039a7341874d55c15fc3f66b937 | sudo tar -xf - -C "$previous"
+git archive fc9913177fdad91024d2a53ad163d153aabb40db | sudo tar -xf - -C "$previous"
 python -m operations.upgrade_plan --previous "$previous" --candidate . > "$work/upgrade.json"
 event_digest() {
     sudo -u postgres psql -X -p "$1" -d "$2" -v ON_ERROR_STOP=1 -q -c 'COPY (SELECT row_to_json(t)::text FROM public.dam_event t ORDER BY id) TO STDOUT' | sha256sum | cut -d' ' -f1
@@ -265,7 +272,7 @@ phase=ha-rehearsal
 source ci/ha_qualification.sh
 phase=evidence
 # Export only non-secret results, not native audit logs, dumps or private keys.
-python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" "$work/lock.json" "$work/security.json" "$work/ha.json" "$work/portal.json" <<'PY'
+python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" "$work/lock.json" "$work/security.json" "$work/ha.json" "$work/portal.json" "$work/capacity.json" <<'PY'
 import json, sys
 from pathlib import Path
 report = json.loads(Path(sys.argv[1]).read_text())
@@ -279,6 +286,7 @@ report['locked_dependencies'] = json.loads(Path(sys.argv[6]).read_text())
 report['https_security'] = json.loads(Path(sys.argv[7]).read_text())
 report['ha_rehearsal'] = json.loads(Path(sys.argv[8]).read_text())
 report['authenticated_portal'] = json.loads(Path(sys.argv[9]).read_text())
+report['capacity'] = json.loads(Path(sys.argv[10]).read_text())
 import os
 from operations import release
 report.update(version=release.VERSION, git_commit=os.environ['GITHUB_SHA'], manifest_sha256=release.digest(Path(release.MANIFEST)))

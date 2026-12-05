@@ -44,16 +44,16 @@ def sustained(path):
     latencies = []
     start = time.monotonic()
     with ThreadPoolExecutor(max_workers=4) as pool:
-        for round_no in range(10):
+        for round_no in range(30):
             batches = [[event('dmo_ci_sustained', round_no * 400 + client * 100 + n)
                         for n in range(100)] for client in range(4)]
             latencies.extend(pool.map(lambda batch: send(batch, (100, 0)), batches))
-            if round_no < 9:
+            if round_no < 29:
                 time.sleep(4)
         # Replay the final round only, preserving its source IDs.
         list(pool.map(lambda batch: send(batch, (0, 100)), batches))
     elapsed = time.monotonic() - start
-    report = {'unique_events': 4000, 'replayed_events': 400, 'concurrent_clients': 4,
+    report = {'unique_events': 12000, 'replayed_events': 400, 'concurrent_clients': 4,
               'elapsed_seconds_including_pacing_and_replay': round(elapsed, 3),
               'batch_latency': stats(latencies), 'production_capacity_verified': False}
     with Path(path).open('x', encoding='utf-8') as stream:
