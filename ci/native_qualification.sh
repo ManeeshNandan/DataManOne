@@ -28,7 +28,7 @@ sudo apt-get update -qq
 sudo apt-get install -y postgresql-16 postgresql-client-16 postgresql-16-pgaudit nginx python3-venv openssl
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=DMO disposable lab CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout "$work/ca.key" -out "$work/ca.crt" >/dev/null 2>&1
 openssl req -new -newkey rsa:2048 -nodes -subj '/CN=127.0.0.1' -keyout "$work/tls.key" -out "$work/tls.csr" >/dev/null 2>&1
-printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature,keyEncipherment' 'extendedKeyUsage=serverAuth' 'subjectAltName=IP:127.0.0.1' > "$work/tls.ext"
+printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature,keyEncipherment' 'extendedKeyUsage=serverAuth' 'subjectAltName=IP:127.0.0.1,DNS:localhost' > "$work/tls.ext"
 openssl x509 -req -in "$work/tls.csr" -CA "$work/ca.crt" -CAkey "$work/ca.key" -CAcreateserial -days 2 -extfile "$work/tls.ext" -out "$work/tls.crt" >/dev/null 2>&1
 openssl verify -CAfile "$work/ca.crt" -verify_ip 127.0.0.1 "$work/tls.crt"
 sudo install -m 0644 "$work/ca.crt" /etc/ssl/certs/dmo-ci-root.pem
@@ -191,7 +191,7 @@ phase=code-switch
 # Pinned previously published source; only disposable hosted CI may perform this switch.
 previous=/opt/dmo-ci-previous
 sudo mkdir -m 0755 "$previous"
-git archive 372fa951058d511ed02789dcea451e522fcf59b9 | sudo tar -xf - -C "$previous"
+git archive 2ece821d3f0403c3b2bfdd2cf415049bd3d21afa | sudo tar -xf - -C "$previous"
 python -m operations.upgrade_plan --previous "$previous" --candidate . > "$work/upgrade.json"
 event_digest() {
     sudo -u postgres psql -X -p "$1" -d "$2" -v ON_ERROR_STOP=1 -q -c 'COPY (SELECT row_to_json(t)::text FROM public.dam_event t ORDER BY id) TO STDOUT' | sha256sum | cut -d' ' -f1
@@ -256,9 +256,11 @@ lab_count=$(sudo -u postgres psql -XAtq -p 55432 -d dmo_restore_ci -c 'SELECT co
 [[ $source_count == "$lab_count" && $source_count -gt 0 ]]
 [[ $(event_digest 55431 datamanone) == "$(event_digest 55432 dmo_restore_ci)" ]]
 echo 'Restored event rows match source digest' 
+phase=ha-rehearsal
+source ci/ha_qualification.sh
 phase=evidence
 # Export only non-secret results, not native audit logs, dumps or private keys.
-python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" "$work/lock.json" "$work/security.json" <<'PY'
+python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" "$work/lock.json" "$work/security.json" "$work/ha.json" <<'PY'
 import json, sys
 from pathlib import Path
 report = json.loads(Path(sys.argv[1]).read_text())
@@ -270,5 +272,6 @@ report['upgrade']['rollback_and_reupgrade'] = 'passed'
 report['restored_event_digest_match'] = True
 report['locked_dependencies'] = json.loads(Path(sys.argv[6]).read_text())
 report['https_security'] = json.loads(Path(sys.argv[7]).read_text())
+report['ha_rehearsal'] = json.loads(Path(sys.argv[8]).read_text())
 Path('/tmp/dmo-native-evidence.json').write_text(json.dumps(report, indent=2)+'\n')
 PY

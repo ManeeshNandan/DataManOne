@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import re
 import uuid
 
-VERSION = '1.0.0-rc.18'
+VERSION = '1.0.0-rc.19'
 MANIFEST = 'SOURCE_MANIFEST.json'
 SKIP_DIRS = {'.git', '.venv', 'venv', '__pycache__', '.pytest_cache', 'staticfiles', 'reports'}
 
@@ -68,7 +68,10 @@ def verify(root, public_key=None):
         key = load_pem_public_key(Path(public_key).read_bytes())
         if not isinstance(key, Ed25519PublicKey):
             raise ValueError('Expected Ed25519 public key')
-        key.verify((root / (MANIFEST + '.sig')).read_bytes(), raw)
+        signature = root / (MANIFEST + '.sig')
+        if signature.is_symlink() or not signature.is_file() or signature.stat().st_size != 64:
+            raise ValueError('Invalid detached signature file')
+        key.verify(signature.read_bytes(), raw)
     if raw != canonical(manifest(root)):
         raise ValueError('Source manifest mismatch: changed, added or missing files')
     return True
@@ -79,7 +82,12 @@ def sign(root, private_key, password=None):
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     root = Path(root)
     verify(root)
-    key = load_pem_private_key(Path(private_key).read_bytes(), password=password)
+    private_key = Path(private_key)
+    if private_key.is_symlink() or not private_key.is_file() or root.resolve() in private_key.resolve().parents:
+        raise ValueError('Signing key must be a regular file outside the source tree')
+    if os.name == 'posix' and (private_key.stat().st_mode & 0o077 or private_key.stat().st_uid != os.geteuid()):
+        raise ValueError('Signing key must be owner-private')
+    key = load_pem_private_key(private_key.read_bytes(), password=password)
     if not isinstance(key, Ed25519PrivateKey):
         raise ValueError('Expected Ed25519 private key')
     target = root / (MANIFEST + '.sig')

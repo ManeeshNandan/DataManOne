@@ -29,7 +29,7 @@ def compatibility(previous, candidate):
     if old['version'] == new['version']:
         raise ValueError('Distinct release versions required')
     def contract(path):
-        return (path.startswith(('dam/migrations/', 'config/', 'deploy/')) or
+        return (path.startswith(('dam/migrations/', 'config/', 'deploy/', 'locks/')) or
                 path.startswith('requirements') or path in ('dam/models.py', 'static/app.css'))
     # Image tags alone do not affect the native deployment contract.
     def native_contract(path):
