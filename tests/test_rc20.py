@@ -1,0 +1,66 @@
+import unittest
+from operations.native_evidence import validate
+
+VERSION = '1.0.0-rc.20'
+COMMIT = 'a' * 40
+MANIFEST = 'b' * 64
+
+
+def fixture():
+    return {
+        'version': VERSION, 'git_commit': COMMIT, 'manifest_sha256': MANIFEST,
+        'native_installer': 'passed', 'https': 'passed', 'native_pgaudit': 'passed',
+        'status': 'lab_restore_completed', 'restored_event_digest_match': True,
+        'production_approved': False, 'application_validated': False,
+        'restored_event_count': 4675, 'counts': {'events': 4675},
+        'bounded_load': {'unique_events': 400, 'concurrent_clients': 4},
+        'reliability': {'unique_events': 4000, 'replayed_events': 400, 'concurrent_clients': 4,
+                        'outage_buffered_and_recovered': 250, 'production_capacity_verified': False},
+        'upgrade': {'candidate': VERSION, 'changed_contract_files': [], 'same_schema_code_switch_candidate': True,
+                    'rollback_and_reupgrade': 'passed', 'publisher_authenticated': False, 'production_approved': False},
+        'locked_dependencies': {'passed': True, 'locked_packages': 19, 'missing': [], 'unexpected': [], 'mismatched': []},
+        'https_security': {'status': 'passed', 'http_security_checks': 8, 'independent_vapt': False},
+        'ha_rehearsal': {'status': 'passed', 'physical_replication': True, 'old_primary_stopped': True,
+                         'promoted_standby': True, 'application_tls_reconnect': True, 'event_digest_match': True,
+                         'heartbeat_write': True, 'external_fencing_verified': False, 'production_approved': False},
+    }
+
+
+class NativeEvidenceTests(unittest.TestCase):
+    def check(self, report):
+        return validate(report, VERSION, MANIFEST, COMMIT, 19)
+
+    def test_complete_report_not_production_approval(self):
+        result = self.check(fixture())
+        self.assertTrue(result['native_evidence_consistent'])
+        self.assertFalse(result['production_approved'])
+
+    def test_wrong_release_identity(self):
+        for field in ('version', 'git_commit', 'manifest_sha256'):
+            report = fixture()
+            report[field] = 'other'
+            self.assertIn(field, self.check(report)['failed_fields'])
+
+    def test_missing_required_section(self):
+        report = fixture()
+        del report['ha_rehearsal']
+        self.assertFalse(self.check(report)['native_evidence_consistent'])
+
+    def test_restore_count_mismatch(self):
+        report = fixture()
+        report['counts']['events'] -= 1
+        self.assertIn('counts.events', self.check(report)['failed_fields'])
+
+    def test_boolean_is_not_integer(self):
+        report = fixture()
+        report['ha_rehearsal']['old_primary_stopped'] = 1
+        self.assertIn('ha_rehearsal.old_primary_stopped', self.check(report)['failed_fields'])
+
+    def test_false_approval_rejected(self):
+        report = fixture()
+        report['production_approved'] = True
+        self.assertIn('production_approved', self.check(report)['failed_fields'])
+
+    def test_failed_and_nonobject_reports(self):
+        for report in ({'status': 'failed', 'phase': 'recovery'}, [], None):
+            self.assertFalse(self.check(report)['native_evidence_consistent'])

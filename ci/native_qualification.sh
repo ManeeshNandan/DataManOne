@@ -191,7 +191,7 @@ phase=code-switch
 # Pinned previously published source; only disposable hosted CI may perform this switch.
 previous=/opt/dmo-ci-previous
 sudo mkdir -m 0755 "$previous"
-git archive 2ece821d3f0403c3b2bfdd2cf415049bd3d21afa | sudo tar -xf - -C "$previous"
+git archive f61eb2f63d94abf28eb8e7fb0751b978e0b36a5a | sudo tar -xf - -C "$previous"
 python -m operations.upgrade_plan --previous "$previous" --candidate . > "$work/upgrade.json"
 event_digest() {
     sudo -u postgres psql -X -p "$1" -d "$2" -v ON_ERROR_STOP=1 -q -c 'COPY (SELECT row_to_json(t)::text FROM public.dam_event t ORDER BY id) TO STDOUT' | sha256sum | cut -d' ' -f1
@@ -273,5 +273,8 @@ report['restored_event_digest_match'] = True
 report['locked_dependencies'] = json.loads(Path(sys.argv[6]).read_text())
 report['https_security'] = json.loads(Path(sys.argv[7]).read_text())
 report['ha_rehearsal'] = json.loads(Path(sys.argv[8]).read_text())
+import os
+from operations import release
+report.update(version=release.VERSION, git_commit=os.environ['GITHUB_SHA'], manifest_sha256=release.digest(Path(release.MANIFEST)))
 Path('/tmp/dmo-native-evidence.json').write_text(json.dumps(report, indent=2)+'\n')
 PY
