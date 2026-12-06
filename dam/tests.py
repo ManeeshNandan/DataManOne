@@ -366,6 +366,43 @@ class BatchIngestionTests(TransactionTestCase):
         self.assertEqual(self.send(events).json(),{'accepted':0,'duplicates':5})
         self.assertEqual(Event.objects.filter(asset=self.asset).count(),5)
 
+    def test_replay_batch_queries_are_bounded(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        events=[{'source_id':str(uuid.uuid4()),'occurred_at':timezone.now().isoformat(),'operation':'SELECT'} for _ in range(40)]
+        self.assertEqual(self.send(events).json(),{'accepted':40,'duplicates':0})
+        with CaptureQueriesContext(connection) as queries:
+            response=self.send(events)
+        self.assertEqual(response.json(),{'accepted':0,'duplicates':40})
+        sql=[q['sql'].lower() for q in queries]
+        self.assertEqual(sum('from "dam_event"' in q for q in sql),1)
+        self.assertEqual(sum('from "dam_archivemembership"' in q for q in sql),1)
+        self.assertFalse(any('dam_addonsetting' in q or 'dam_policy' in q for q in sql))
+        self.assertEqual(Event.objects.filter(asset=self.asset).count(),40)
+
+    def test_mixed_batch_dedup_is_asset_scoped(self):
+        other=Asset.objects.create(organisation=self.asset.organisation,name='Other source',engine='postgresql')
+        other_agent=Agent.objects.create(asset=other,name='Other collector',token_hash=issue_token()[1])
+        existing={'source_id':str(uuid.uuid4()),'occurred_at':timezone.now().isoformat(),'operation':'SELECT'}
+        new={**existing,'source_id':str(uuid.uuid4())}
+        foreign={**existing,'source_id':str(uuid.uuid4())}
+        Event.objects.create(asset=other,agent=other_agent,source_id=foreign['source_id'],occurred_at=timezone.now(),operation='SELECT')
+        self.assertEqual(self.send([existing]).json(),{'accepted':1,'duplicates':0})
+        self.assertEqual(self.send([existing,new,new,foreign]).json(),{'accepted':2,'duplicates':2})
+        self.assertEqual(Event.objects.filter(asset=self.asset).count(),3)
+        self.assertEqual(Event.objects.filter(asset=other).count(),1)
+
+    def test_archive_tombstones_survive_batch_replay(self):
+        from .models import ArchiveReceipt, ArchiveMembership
+        from datetime import timedelta
+        event={'source_id':str(uuid.uuid4()),'occurred_at':timezone.now().isoformat(),'operation':'SELECT'}
+        receipt=ArchiveReceipt.objects.create(organisation=self.asset.organisation,digest='e'*64,object_key='lab/archive.json',object_version='v1',retain_until=timezone.now()+timedelta(days=30),event_count=1)
+        ArchiveMembership.objects.create(receipt=receipt,asset_public_id=self.asset.public_id,source_id=event['source_id'])
+        fresh={**event,'source_id':str(uuid.uuid4())}
+        self.assertEqual(self.send([event,fresh,event]).json(),{'accepted':1,'duplicates':2})
+        self.assertFalse(Event.objects.filter(asset=self.asset,source_id=event['source_id']).exists())
+        self.assertEqual(self.send([event,fresh]).json(),{'accepted':0,'duplicates':2})
+
     def test_invalid_batch_has_no_partial_writes(self):
         a={'source_id':str(uuid.uuid4()),'occurred_at':timezone.now().isoformat(),'operation':'SELECT'}
         b={**a,'source_id':str(uuid.uuid4()),'rows':-1}

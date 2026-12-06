@@ -82,12 +82,32 @@ def new_alert(event,key,title,severity):
         Notification.objects.create(alert=alert,recipient=event.asset.organisation.alert_email)
     return SEVERITY[severity]
 
+def known_source_ids(asset, validated):
+    """Bounded ID-only prefetch while the asset write lock is held.
+
+    Read live identities before archive tombstones: an archived event removed
+    between the two reads is still represented in at least one result.
+    """
+    ids = list(dict.fromkeys(data['source_id'] for data in validated))
+    known = set()
+    for offset in range(0, len(ids), 500):
+        batch = ids[offset:offset+500]
+        known.update(Event.objects.filter(asset=asset, source_id__in=batch).order_by().values_list('source_id', flat=True))
+        known.update(ArchiveMembership.objects.filter(asset_public_id=asset.public_id, source_id__in=batch).order_by().values_list('source_id', flat=True))
+    return known
+
+
 @transaction.atomic
 def ingest(agent, items):
     # Validate entire batch first. Source IDs support safe retries.
     validated = [normalize(item) for item in items]
     agent = authorized_collector(agent)
     org = agent.asset.organisation
+    known = known_source_ids(agent.asset, validated)
+    # Replay-only batches need no detector or policy configuration reads.
+    if all(data['source_id'] in known for data in validated):
+        Agent.objects.filter(pk=agent.pk).update(last_seen=timezone.now())
+        return {'accepted':0,'duplicates':len(validated)}
     policies = list(Policy.objects.filter(organisation=org,enabled=True))
     # Consistent add-on configuration snapshot for this batch, not one query per detector.
     from engine.addon_config import is_enabled
@@ -98,9 +118,10 @@ def ingest(agent, items):
     detectors=plugins()
     accepted = duplicate = 0
     for data in validated:
-        if ArchiveMembership.objects.filter(asset_public_id=agent.asset.public_id,source_id=data['source_id']).exists():
+        if data['source_id'] in known:
             duplicate += 1; continue
         event, created = Event.objects.get_or_create(asset=agent.asset,source_id=data['source_id'],defaults={**data,'agent':agent})
+        known.add(data['source_id'])
         if not created:
             duplicate += 1; continue
         accepted += 1

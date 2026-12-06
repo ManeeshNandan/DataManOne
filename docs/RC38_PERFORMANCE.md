@@ -1,0 +1,7 @@
+# RC38 — Bounded ingestion replay efficiency
+
+RC37 application and release checks passed before staging; native qualification was pending. RC38 prefetches only source UUIDs from live events and archived membership records, scoped to the current asset in batches of at most 500 IDs. Live rows are read before archive memberships to preserve duplicate detection if retention removes a previously archived event between reads. Existing transactional asset/collector authorization locks and the database uniqueness constraint remain in place. New rows retain the existing get-or-create and per-event detector/outbox behavior; repeated identities within a request are accounted for in memory.
+
+Replay-only requests update the collector heartbeat without loading policies, add-on configuration or detectors. For a valid 40-event replay the regression requires exactly one live-ID query and one archive-ID query, with no policy/config queries. Mixed batches, repeated identities, asset scoping and archive tombstones have separate regression coverage. No change to the first-accepted-event-wins contract, no new dependency or migration, and no cache shared across requests.
+
+This is a targeted query-count optimization, not a measured production throughput improvement. The existing native HTTPS paced-ingestion and replay labs must pass on the exact RC38 commit. Same-asset serialization remains; representative workload throughput, cross-host testing and capacity planning are still required. Independent VAPT and production-owner acceptance remain outstanding.
