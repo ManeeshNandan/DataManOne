@@ -23,6 +23,8 @@ class ReviewedTransitionTests(unittest.TestCase):
         self.assertTrue(result['reviewed_settings_transition'])
         self.assertEqual(result['changed_contract_files'],['config/settings.py'])
         self.assertFalse(result['production_approved'])
+        new['version']='1.0.0-rc.47'
+        self.assertTrue(self.plan(old,new,True)['reviewed_settings_transition'])
 
     def test_rejects_other_versions_or_hashes_or_contract_changes(self):
         old,new=self.manifests()
@@ -31,7 +33,7 @@ class ReviewedTransitionTests(unittest.TestCase):
             altered['files'][field]['sha256']='0'*64
             self.assertFalse(self.plan(old,altered,True)['same_schema_code_switch_candidate'])
         altered=copy.deepcopy(new)
-        altered['version']='1.0.0-rc.47'
+        altered['version']='1.0.0-rc.48'
         self.assertFalse(self.plan(old,altered,True)['same_schema_code_switch_candidate'])
         altered=copy.deepcopy(new)
         altered['files']['dam/migrations/9999_new.py']={'sha256':'0'*64}

@@ -12,6 +12,7 @@ import zipfile
 from engine.strict_json import decode
 from operations import release, native_evidence
 from operations.locked_profile import read_lock
+from operations.ci_report_contract import validate_archive
 
 CONTRACT = {
     'tests': ('Tests', '.github/workflows/test.yml',
@@ -125,17 +126,21 @@ def evaluate(source, evidence, repository, commit):
     workflows = {}
     for key in CONTRACT:
         workflows[key], archives = check_workflow(evidence/key,key,repository,commit)
+        result = None
         if key=='native':
             report = native_report(archives['native-production-lab-evidence'])
             result = native_evidence.validate(report,release.VERSION,manifest,commit,
                                              len(read_lock(source/'locks/native-ubuntu24-py312.txt')))
             require(result['native_evidence_consistent'], 'Native evidence inconsistent')
+        for label,archive in archives.items():
+            validate_archive(label,archive,release.VERSION,manifest,result)
     require(len({row['run_id'] for row in workflows.values()})==len(CONTRACT),
             'Duplicate workflow run')
     return {'version':release.VERSION,'git_commit':commit,'manifest_sha256':manifest,
             'repository':repository,'workflows':workflows,'ci_evidence_consistent':True,
+            'report_contracts_checked':sum(row['artifacts'] for row in workflows.values()),
             'publisher_authenticated':False,'production_approved':False,
-            'scope':'Offline CI metadata and archive consistency; independently retrieve inputs from GitHub'}
+            'scope':'Offline CI metadata, archive and selected report assertion consistency; independently retrieve inputs from GitHub'}
 
 
 def main():

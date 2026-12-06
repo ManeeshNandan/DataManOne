@@ -35,7 +35,7 @@ REVIEWED_SETTINGS = {
 
 
 def reviewed_settings_transition(old, new, changed):
-    return (old['version']=='1.0.0-rc.43' and new['version']=='1.0.0-rc.46'
+    return (old['version']=='1.0.0-rc.43' and new['version'] in ('1.0.0-rc.46','1.0.0-rc.47')
             and changed==['config/settings.py']
             and all(old['files'].get(path,{}).get('sha256')==before
                     and new['files'].get(path,{}).get('sha256')==after
@@ -66,7 +66,7 @@ def main():
     parser.add_argument('--previous', required=True)
     parser.add_argument('--candidate', required=True)
     parser.add_argument('--reviewed-settings-transition',action='store_true',
-                        help='Permit only the fixed RC43 to RC46 reviewed settings/preflight hashes')
+                        help='Permit only the fixed RC43 to RC46/RC47 reviewed settings/preflight hashes')
     args = parser.parse_args()
     result = compatibility(args.previous, args.candidate, args.reviewed_settings_transition)
     print(json.dumps(result, indent=2))

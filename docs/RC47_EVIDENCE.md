@@ -1,0 +1,9 @@
+# RC47 — Semantic release evidence contracts
+
+RC46 tests and release validation passed before staging; native qualification was pending. All 13 artifacts of its two completed workflows were downloaded and their archive byte lengths and SHA-256 digests matched GitHub metadata. Their actual report names and selected assertions informed the new contracts. RC43 native artifact was also inspected; historical evidence never substitutes for exact-current-commit evidence.
+
+The existing offline checker now requires exact JSON archive members, rejects duplicates, unexpected paths, encrypted or nonregular members and oversized reports, and validates selected connector assertions, deployment consistency, ephemeral signature identity, SBOM identity, development gate completeness, benchmark counts, dependency and source audit outcomes, restricted gateway assertions and equality of the native qualification summary with the recomputed result. It never extracts the archives. Report status and numeric/boolean fields are type-strict. Regression coverage includes incomplete, contradictory and unexpected reports.
+
+The narrowly reviewed RC43 settings/preflight transition is explicitly extended to RC47 using the same unchanged source hashes. Other versions and native contract changes remain denied by default. The native lab still has to execute the actual rollback and re-upgrade; this is not a bypass of that rehearsal.
+
+Use the independent metadata and original ZIP retrieval procedure in RC45_ASSESSMENT.md. A pass still establishes consistency of selected assertions only, not independent authentication, comprehensive scanner coverage, external publisher trust or production approval. Cross-host infrastructure, independent VAPT and site acceptance remain open. No new migration or mandatory dependency.
