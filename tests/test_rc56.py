@@ -32,7 +32,7 @@ class WriterRotationTests(unittest.TestCase):
 
     def test_rotation_evidence_scope(self):
         _,expected=CONNECTORS['kafka-secure-evidence']
-        self.assertEqual(expected['ordered_records_verified'],5)
+        self.assertEqual(expected['ordered_records_verified'],6)
         for name in ('writer_principal_rotation','retired_ingress_write_denied',
                      'retired_principal_denied_on_all_brokers','replacement_write_after_retirement'):
             with self.assertRaises(ValueError):

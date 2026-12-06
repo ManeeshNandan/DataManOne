@@ -45,13 +45,30 @@ def event(index):
             'occurred_at':datetime.now(timezone.utc).isoformat(),'operation':'SELECT'}
 
 
-def send(root,index,topic=TOPIC,*,identity='writer'):
+def writer_client(root,topic=TOPIC,*,identity='writer'):
     os.environ.update(DMO_AGENT_INGRESS_TOPIC=topic,DMO_KAFKA_BROKERS=BOOTSTRAP,
                       DMO_KAFKA_CA=str(root/'ca.pem'),DMO_KAFKA_CERT=str(root/(identity+'.pem')),
                       DMO_KAFKA_KEY=str(root/(identity+'.key')),DMO_KAFKA_TOPIC='dmo.ci.outbound')
-    client=KafkaClient(None)
+    return KafkaClient(None)
+
+
+def send_on(client,index):
     if client.send('events',[event(index)])!={'accepted':1,'duplicates':0}:
         raise RuntimeError('Secure producer acknowledgement mismatch')
+
+
+def send(root,index,topic=TOPIC,*,identity='writer'):
+    send_on(writer_client(root,topic,identity=identity),index)
+
+
+def require_topic_denial(action, denial_code):
+    try:
+        action()
+    except KafkaDeliveryError as exc:
+        if exc.codes!=(denial_code,) or exc.unconfirmed!=1 or exc.pending!=0:
+            raise
+    else:
+        raise RuntimeError('Retired ingress principal unexpectedly published')
 
 
 def verify(root,count):
@@ -242,6 +259,11 @@ def rotate_writer(root,admin):
     wait_acl_visibility(root,ports,('writer','writer-next','reader'))
     send(root,3,identity='writer-next')
     verify(root,4)
+    # Keep the exact producer object used for a successful pre-retirement
+    # write. No reconstruction, credential substitution or forced reconnect.
+    active_old=writer_client(root,identity='writer')
+    send_on(active_old,4)
+    verify(root,5)
     old=writer_permission('writer',remove=True)
     deleted=admin.delete_acls([old])[old].result(30)
     if deleted!=[writer_permission('writer')]:
@@ -253,18 +275,14 @@ def rotate_writer(root,admin):
     for port in ports:
         handshake(root,port,identity='writer')
     denied_write(root,'writer',TOPIC)
-    try:
-        send(root,99,identity='writer')
-    except KafkaDeliveryError as exc:
-        from confluent_kafka import KafkaError
-        if exc.codes!=(KafkaError.TOPIC_AUTHORIZATION_FAILED,) or exc.unconfirmed!=1 or exc.pending!=0:
-            raise
-    else:
-        raise RuntimeError('Retired ingress principal unexpectedly published')
+    from confluent_kafka import KafkaError
+    require_topic_denial(lambda:send_on(active_old,98),KafkaError.TOPIC_AUTHORIZATION_FAILED)
+    require_topic_denial(lambda:send(root,99,identity='writer'),KafkaError.TOPIC_AUTHORIZATION_FAILED)
+    verify(root,5)
     denied_write(root,'writer-next',OTHER)
     denied_write(root,'reader',TOPIC)
-    send(root,4,identity='writer-next')
-    verify(root,5)
+    send(root,5,identity='writer-next')
+    verify(root,6)
 
 
 def prepare(root,admin):
@@ -353,7 +371,7 @@ def main():
                        'missing_client_certificate_denied':True,'untrusted_ca_denied':True,
                        'wrong_hostname_denied':True,'foreign_topic_write_denied':True,'reader_write_denied':True,
                        'ingress_client_denial_propagated':True,'leader_loss_recovered':True,
-                       'replica_rejoined':True,'ordered_records_verified':5,'inter_broker_tls_qualified':True,
+                       'replica_rejoined':True,'ordered_records_verified':6,'inter_broker_tls_qualified':True,
                        'controller_tls_qualified':True,'internal_endpoints_checked':6,
                        'internal_negative_checks_per_endpoint':4,'distinct_node_identities':True,
                        'foreign_client_ca_rejected':True,'internal_tls_during_failover':True,
@@ -362,6 +380,8 @@ def main():
                        'retired_principal_acl_removed':True,'retired_principal_denied_on_all_brokers':True,
                        'retired_certificate_still_authenticates':True,'retired_ingress_write_denied':True,
                        'replacement_write_after_retirement':True,'replacement_foreign_topic_denied':True,
+                       'active_old_producer_pre_retirement_write':True,'same_producer_retirement_denied':True,
+                       'denied_records_absent':True,'continuous_tcp_session_qualified':False,
                        'certificate_revocation_qualified':False,'ca_rotation_qualified':False,
                        'cross_host_qualified':False,'production_approved':False},stream,indent=2)
     else:
