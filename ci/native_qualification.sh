@@ -148,6 +148,8 @@ for spool in first replay; do
     DMO_AGENT_TOKEN="$token" python -m agent.collector --server https://127.0.0.1 --ca "$ca" --logs "$work/audit.jsonl" --format pg-json --spool "$work/$spool.sqlite3" --once
 done
 probe verify
+phase=gateway-boundary
+bash ci/gateway_qualification.sh "$work" "$ca"
 phase=concurrent-ingestion
 # Bounded concurrency smoke test, not a production capacity claim.
 DMO_AGENT_TOKEN="$token" python - "$work/load.json" <<'PYLOAD'
@@ -203,7 +205,7 @@ phase=code-switch
 # Pinned previously published source; only disposable hosted CI may perform this switch.
 previous=/opt/dmo-ci-previous
 sudo mkdir -m 0755 "$previous"
-git archive 9d2277ce6aa2839f8cf955c3cbf9c7e0a2d5b53e | sudo tar -xf - -C "$previous"
+git archive fa2d40a161032c76c3246799e046b3c722cb5dd9 | sudo tar -xf - -C "$previous"
 python -m operations.upgrade_plan --previous "$previous" --candidate . > "$work/upgrade.json"
 event_digest() {
     sudo -u postgres psql -X -p "$1" -d "$2" -v ON_ERROR_STOP=1 -q -c 'COPY (SELECT row_to_json(t)::text FROM public.dam_event t ORDER BY id) TO STDOUT' | sha256sum | cut -d' ' -f1

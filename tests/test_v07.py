@@ -31,7 +31,7 @@ class TypedWireTests(unittest.TestCase):
     def test_catalog_change_denied(self):
         self.parse();self.bind();self.entry['columns']=['private'];self.assertEqual(self.step(b'E',b'p\0'+bytes(4))[:1],b'E');self.assertFalse(self.calls)
     def test_raw_cursor_uses_separate_params(self):
-        conn=MagicMock();cursor=MagicMock();cursor.description=[SimpleNamespace(name='email')];cursor.fetchmany.return_value=[('private@example.org',)];conn.__enter__.return_value=conn;cursor.__enter__.return_value=cursor
+        conn=MagicMock();cursor=MagicMock();cursor.description=[SimpleNamespace(name='email')];cursor.fetchmany.return_value=[('private@example.org',)];conn.__enter__.return_value=conn;cursor.__enter__.return_value=cursor;conn.cursor.return_value=cursor;cursor.fetchone.return_value=(True,True,True,True)
         fake=SimpleNamespace(connect=MagicMock(return_value=conn),RawCursor=MagicMock(return_value=cursor))
         with patch.dict('sys.modules',{'psycopg':fake}),patch.dict('os.environ',{'DMO_WIRE_DSN_LAB':'lab'}):
             result=execute({**self.entry,'masking':{'email':'redact'}},self.actor,(42,'x'))

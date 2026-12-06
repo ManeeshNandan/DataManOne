@@ -82,15 +82,13 @@ def result_packets(columns,rows):
 
 def execute(entry,principal,values=None):
     import psycopg
+    from enterprise.pg_boundary import read_connection
     from wire.parameters import parameter_types
     types=parameter_types(entry)
     if types and (values is None or len(values)!=len(types)):raise ValueError('Missing bound parameters')
     if not types and values:raise ValueError('Unexpected parameters')
-    with psycopg.connect(os.environ[entry['dsn_env']],sslmode='verify-full',connect_timeout=5) as conn:
-        conn.read_only=True
+    with read_connection(os.environ[entry['dsn_env']]) as conn:
         with (psycopg.RawCursor(conn) if types else conn.cursor()) as cur:
-            cur.execute("SET LOCAL statement_timeout='5s'")
-            cur.execute("SET LOCAL lock_timeout='2s'")
             if types:cur.execute(entry['sql'],values)
             else:cur.execute(entry['sql'])
             if not cur.description or [c.name for c in cur.description]!=entry['columns']:raise ValueError('Unexpected columns')

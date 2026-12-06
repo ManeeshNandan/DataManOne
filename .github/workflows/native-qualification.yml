@@ -24,4 +24,5 @@ jobs:
           path: |
             /tmp/dmo-native-evidence.json
             /tmp/dmo-native-qualification.json
+            /tmp/dmo-gateway-evidence.json
           if-no-files-found: warn
