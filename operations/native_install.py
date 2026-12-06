@@ -110,16 +110,25 @@ def runtime_database_errors(connection):
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_is_in_recovery(), current_setting('transaction_read_only'), "
                            "(SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()), "
-                           "(SELECT rolsuper FROM pg_roles WHERE rolname = current_user)")
+                           "(SELECT rolsuper FROM pg_roles WHERE rolname = current_user), "
+                           "EXISTS (SELECT 1 FROM pg_roles r WHERE "
+                           "(r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolbypassrls "
+                           "OR r.rolname IN ('pg_read_all_data','pg_write_all_data','pg_read_server_files',"
+                           "'pg_write_server_files','pg_execute_server_program','pg_signal_backend',"
+                           "'pg_checkpoint','pg_create_subscription','pg_maintain')) "
+                           "AND (r.rolname IN (current_user, session_user) "
+                           "OR pg_has_role(current_user, r.oid, 'MEMBER') "
+                           "OR pg_has_role(session_user, r.oid, 'MEMBER')))")
             row = cursor.fetchone()
     except Exception as exc:
         return ['PostgreSQL connection or runtime check failed (' + connection_failure_category(exc) + '); inspect private database logs']
-    if row is None or len(row) != 4:
+    if not isinstance(row, (tuple, list)) or len(row) != 5 or any(type(row[i]) is not bool for i in (0, 2, 3, 4)) or row[1] not in ('on', 'off'):
         return ['Invalid PostgreSQL runtime response']
     errors = []
     if row[:2] != (False, 'off'): errors.append('PostgreSQL must be writable and not in recovery')
     if row[2] is not True: errors.append('PostgreSQL connection must use TLS')
     if row[3] is not False: errors.append('Application database role must not be superuser')
+    if row[4] is not False: errors.append('Application database role has prohibited cluster-wide privileges or memberships')
     return errors
 
 

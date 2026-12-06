@@ -16,6 +16,7 @@ def fixture():
         'production_approved': False, 'application_validated': False,
         'restored_event_count': 12675, 'counts': {'events': 12675},
         'restored_relationship_integrity': True,
+        'database_role_boundary': dict.fromkeys(('baseline_passed','direct_createdb_denied','transitive_cluster_role_denied','revocation_recheck_passed'),True),
         'restored_relations': {**dict.fromkeys(RELATION_COUNTS, 1), **dict.fromkeys(RELATION_FAILURES, 0)},
         'capacity': measure({'events': 675, 'event_bytes': 100000, 'database_bytes': 2000000, 'wal_position': 1000000}, {'events': 12675, 'event_bytes': 5000000, 'database_bytes': 9000000, 'wal_position': 10000000}, 12000),
         'bounded_load': {'unique_events': 400, 'concurrent_clients': 4},
@@ -64,6 +65,13 @@ class NativeEvidenceTests(unittest.TestCase):
         report = fixture()
         report['restored_relations']['event_collector_mismatches'] = 1
         self.assertIn('restored_relations', self.check(report)['failed_fields'])
+
+    def test_database_role_boundary_evidence_required(self):
+        report=fixture()
+        report['database_role_boundary']['transitive_cluster_role_denied']=False
+        self.assertIn('database_role_boundary.transitive_cluster_role_denied',self.check(report)['failed_fields'])
+        del report['database_role_boundary']
+        self.assertIn('database_role_boundary.baseline_passed',self.check(report)['failed_fields'])
 
     def test_boolean_is_not_integer(self):
         report = fixture()

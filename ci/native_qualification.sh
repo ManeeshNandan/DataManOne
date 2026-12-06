@@ -98,6 +98,33 @@ phase=stage
 sudo bash deploy/stage-native.sh 127.0.0.1 /etc/ssl/certs/dmo-ci-server.pem /etc/ssl/private/dmo-ci-web.key "$work/server.env" "$work/wheels"
 phase=locked-dependencies
 /opt/datamanone/.venv/bin/python -m operations.locked_profile locks/native-ubuntu24-py312.txt > "$work/lock.json"
+phase=database-role-boundary
+# Negative probes use only the disposable lab role, before any application migrations.
+runtime_role_check() {
+    sudo systemd-run --quiet --wait --pipe --collect -p User=datamanone -p WorkingDirectory=/opt/datamanone -p EnvironmentFile=/etc/datamanone/server.env /opt/datamanone/.venv/bin/python -m operations.native_install check-runtime --host 127.0.0.1
+}
+require_privilege_denial() {
+    if runtime_role_check > "$work/role-check.log" 2>&1; then
+        echo 'Overprivileged application role passed unexpectedly' >&2; return 1
+    fi
+    grep -Fq 'Application database role has prohibited cluster-wide privileges or memberships' "$work/role-check.log"
+}
+runtime_role_check
+sudo -u postgres psql -X -p 55431 -d postgres -v ON_ERROR_STOP=1 -c 'ALTER ROLE dmo_app CREATEDB'
+require_privilege_denial
+sudo -u postgres psql -X -p 55431 -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+ALTER ROLE dmo_app NOCREATEDB;
+CREATE ROLE dmo_ci_role_bridge NOLOGIN;
+GRANT pg_read_all_data TO dmo_ci_role_bridge;
+GRANT dmo_ci_role_bridge TO dmo_app;
+SQL
+require_privilege_denial
+sudo -u postgres psql -X -p 55431 -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+REVOKE dmo_ci_role_bridge FROM dmo_app;
+REVOKE pg_read_all_data FROM dmo_ci_role_bridge;
+DROP ROLE dmo_ci_role_bridge;
+SQL
+runtime_role_check
 phase=prepare
 start_service datamanone-prepare.service
 phase=web
@@ -284,6 +311,7 @@ report['reliability']['outage_buffered_and_recovered'] = 250
 report['upgrade'] = json.loads(Path(sys.argv[5]).read_text())
 report['upgrade']['rollback_and_reupgrade'] = 'passed'
 report['restored_event_digest_match'] = True
+report['database_role_boundary'] = {'baseline_passed': True, 'direct_createdb_denied': True, 'transitive_cluster_role_denied': True, 'revocation_recheck_passed': True}
 report['locked_dependencies'] = json.loads(Path(sys.argv[6]).read_text())
 report['https_security'] = json.loads(Path(sys.argv[7]).read_text())
 report['ha_rehearsal'] = json.loads(Path(sys.argv[8]).read_text())
