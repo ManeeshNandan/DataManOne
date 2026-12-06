@@ -10,6 +10,7 @@ import uuid
 from datetime import datetime, timezone
 
 from agent.kafka_client import KafkaClient, KafkaDeliveryError
+from ci.certificate_lifecycle import check_invalid_clients
 
 BOOTSTRAP = '127.0.0.1:19501,127.0.0.1:19502,127.0.0.1:19503'
 TOPIC = 'dmo.ci.secure'
@@ -363,6 +364,11 @@ def main():
         denied_write(root,'reader',TOPIC)
         verify(root,3)
         rotate_writer(root,admin)
+        check_invalid_clients(root,(19501,19502,19503),handshake)
+        wait_acl_visibility(root,(19501,19502,19503),('writer-next','reader'))
+        verify(root,6)
+        send(root,6,identity='writer-next')
+        verify(root,7)
         with Path('/tmp/dmo-kafka-secure-evidence.json').open('x',encoding='utf-8') as stream:
             json.dump({'status':'passed','brokers':3,'replication_factor':3,'min_in_sync_replicas':2,
                        'client_mtls':True,'tls_negative_checks_per_broker':3,'tls_brokers_checked':3,
@@ -371,7 +377,7 @@ def main():
                        'missing_client_certificate_denied':True,'untrusted_ca_denied':True,
                        'wrong_hostname_denied':True,'foreign_topic_write_denied':True,'reader_write_denied':True,
                        'ingress_client_denial_propagated':True,'leader_loss_recovered':True,
-                       'replica_rejoined':True,'ordered_records_verified':6,'inter_broker_tls_qualified':True,
+                       'replica_rejoined':True,'ordered_records_verified':7,'inter_broker_tls_qualified':True,
                        'controller_tls_qualified':True,'internal_endpoints_checked':6,
                        'internal_negative_checks_per_endpoint':4,'distinct_node_identities':True,
                        'foreign_client_ca_rejected':True,'internal_tls_during_failover':True,
@@ -382,6 +388,9 @@ def main():
                        'replacement_write_after_retirement':True,'replacement_foreign_topic_denied':True,
                        'active_old_producer_pre_retirement_write':True,'same_producer_retirement_denied':True,
                        'denied_records_absent':True,'continuous_tcp_session_qualified':False,
+                       'expired_client_denied':True,'future_client_denied':True,'foreign_same_principal_denied':True,
+                       'invalid_client_endpoints_checked':3,'invalid_client_cases_per_endpoint':3,
+                       'valid_writer_after_invalid_clients':True,
                        'certificate_revocation_qualified':False,'ca_rotation_qualified':False,
                        'cross_host_qualified':False,'production_approved':False},stream,indent=2)
     else:

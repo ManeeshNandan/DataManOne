@@ -31,6 +31,7 @@ issue() {
 for identity in admin writer reader writer-next; do
     issue "$identity" ca 'extendedKeyUsage=clientAuth'
 done
+python -m ci.certificate_lifecycle "$work"
 secret=$(openssl rand -hex 24)
 printf '::add-mask::%s\n' "$secret"
 for id in 1 2 3; do

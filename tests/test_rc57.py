@@ -28,7 +28,7 @@ class ActiveProducerRetirementTests(unittest.TestCase):
 
     def test_evidence_cannot_overclaim_continuous_session(self):
         _,expected=CONNECTORS['kafka-secure-evidence']
-        self.assertEqual(expected['ordered_records_verified'],6)
+        self.assertEqual(expected['ordered_records_verified'],7)
         for name in ('active_old_producer_pre_retirement_write','same_producer_retirement_denied',
                      'denied_records_absent'):
             with self.assertRaises(ValueError):
