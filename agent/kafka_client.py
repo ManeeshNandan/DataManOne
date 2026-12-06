@@ -4,6 +4,24 @@ from agent.kafka_contract import topic_name, event_batch
 from engine.batching import encode
 
 
+class KafkaDeliveryError(RuntimeError):
+    """Numeric broker codes only; never include payloads, identities or endpoints."""
+    def __init__(self, codes, unconfirmed, pending):
+        self.codes = tuple(sorted(set(codes)))
+        self.unconfirmed = unconfirmed
+        self.pending = pending
+        super().__init__(f'Broker delivery not confirmed (codes={self.codes}, '
+                         f'unconfirmed={unconfirmed}, pending={pending})')
+
+
+def error_code(error):
+    try:
+        value = error.code()
+    except (AttributeError, TypeError, ValueError):
+        return None
+    return value if type(value) is int else None
+
+
 class KafkaClient:
     def __init__(self, http):
         from confluent_kafka import Producer
@@ -23,9 +41,14 @@ class KafkaClient:
         # cannot stand in for a missing acknowledgement of another record.
         receipts = [False] * len(records)
         invalid = []
+        codes = []
 
         def callback(index):
             def ack(err, msg):
+                if err is not None:
+                    code = error_code(err)
+                    if code is not None:
+                        codes.append(code)
                 if receipts[index] or err is not None or msg is None:
                     invalid.append(True)
                 elif msg.topic() != self.topic or msg.partition() < 0 or msg.offset() < 0:
@@ -41,6 +64,7 @@ class KafkaClient:
             # Some messages may already be queued; the durable spool retains all.
             self.producer.flush(20)
             raise
-        if self.producer.flush(20) or invalid or not all(receipts):
-            raise RuntimeError('Broker delivery not confirmed')
+        pending = self.producer.flush(20)
+        if pending or invalid or not all(receipts):
+            raise KafkaDeliveryError(codes, receipts.count(False), pending)
         return {'accepted': len(records), 'duplicates': 0}

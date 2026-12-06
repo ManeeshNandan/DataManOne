@@ -9,7 +9,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 
-from agent.kafka_client import KafkaClient
+from agent.kafka_client import KafkaClient, KafkaDeliveryError
 
 BOOTSTRAP = '127.0.0.1:19501,127.0.0.1:19502,127.0.0.1:19503'
 TOPIC = 'dmo.ci.secure'
@@ -130,6 +130,40 @@ def acl_rules():
             acl(ResourceType.GROUP,GROUP,'reader',AclOperation.READ)]
 
 
+def acl_metadata_ready(root, port, identity, admin_factory, denial_code):
+    # A fresh client with exactly one bootstrap address for each metadata
+    # request avoids reusing an already-connected broker's cached state.
+    config={**tls(root,identity),'bootstrap.servers':f'127.0.0.1:{port}'}
+    permitted=admin_factory(config).list_topics(TOPIC,timeout=3).topics.get(TOPIC)
+    denied=admin_factory(config).list_topics(OTHER,timeout=3).topics.get(OTHER)
+    return (permitted is not None and permitted.error is None
+            and 0 in permitted.partitions
+            and permitted.partitions[0].error is None
+            and permitted.partitions[0].leader in (1,2,3)
+            and len(permitted.partitions[0].isrs)>=2
+            and denied is not None and denied.error is not None
+            and denied.error.code()==denial_code)
+
+
+def wait_acl_visibility(root, ports):
+    from confluent_kafka import KafkaError, KafkaException
+    from confluent_kafka.admin import AdminClient
+    deadline=time.monotonic()+90
+    pending={(port,identity) for port in ports for identity in ('writer','reader')}
+    while pending and time.monotonic()<deadline:
+        for port,identity in sorted(pending):
+            try:
+                if acl_metadata_ready(root,port,identity,AdminClient,KafkaError.TOPIC_AUTHORIZATION_FAILED):
+                    pending.remove((port,identity))
+            except KafkaException:
+                pass
+        if pending:
+            time.sleep(1)
+    if pending:
+        raise RuntimeError('Expected topic ACL metadata visibility not reached')
+    print('Allowed and denied topic metadata verified for both client roles',file=sys.stderr)
+
+
 def denied_write(root,identity,topic):
     from confluent_kafka import Producer,KafkaError
     # Use a non-idempotent negative control to isolate topic authorization.
@@ -160,6 +194,7 @@ def prepare(root,admin):
     for future in admin.create_acls(acl_rules()).values():
         future.result(30)
     leader=wait_partition(admin,lambda p:set(p.isrs)=={1,2,3} and p.leader in (1,2,3)).leader
+    wait_acl_visibility(root,(19501,19502,19503))
     # Positive controls bracket the negative checks. Explicit topic rejection,
     # rather than a generic timeout, is required for ACL evidence.
     send(root,0)
@@ -168,8 +203,10 @@ def prepare(root,admin):
     denied_write(root,'reader',TOPIC)
     try:
         send(root,99,OTHER)
-    except RuntimeError:
-        pass
+    except KafkaDeliveryError as exc:
+        from confluent_kafka import KafkaError
+        if exc.codes != (KafkaError.TOPIC_AUTHORIZATION_FAILED,) or exc.unconfirmed != 1 or exc.pending != 0:
+            raise
     else:
         raise RuntimeError('Ingress client accepted unauthorized topic')
     for port in (19501,19502,19503):
@@ -195,6 +232,7 @@ def main():
         raise RuntimeError('Unexpected secure leader')
     if phase=='failover':
         wait_partition(admin,lambda p:p.leader in ({1,2,3}-{leader}) and set(p.isrs)==({1,2,3}-{leader}))
+        wait_acl_visibility(root,tuple(19500+i for i in (1,2,3) if i!=leader))
         verify(root,1)
         send(root,1)
         verify(root,2)
@@ -203,6 +241,7 @@ def main():
         if not (root/'failover-passed').is_file():
             raise RuntimeError('Missing secure failover evidence')
         wait_partition(admin,lambda p:set(p.isrs)=={1,2,3})
+        wait_acl_visibility(root,(19501,19502,19503))
         send(root,2)
         verify(root,3)
         denied_write(root,'writer',OTHER)
@@ -211,6 +250,8 @@ def main():
         with Path('/tmp/dmo-kafka-secure-evidence.json').open('x',encoding='utf-8') as stream:
             json.dump({'status':'passed','brokers':3,'replication_factor':3,'min_in_sync_replicas':2,
                        'client_mtls':True,'tls_negative_checks_per_broker':3,'tls_brokers_checked':3,
+                       'acl_visibility_initial':True,'acl_visibility_failover':True,'acl_visibility_rejoin':True,
+                       'explicit_ingress_topic_denial':True,
                        'missing_client_certificate_denied':True,'untrusted_ca_denied':True,
                        'wrong_hostname_denied':True,'foreign_topic_write_denied':True,'reader_write_denied':True,
                        'ingress_client_denial_propagated':True,'leader_loss_recovered':True,

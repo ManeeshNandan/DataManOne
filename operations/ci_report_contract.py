@@ -14,6 +14,8 @@ CONNECTORS = {
     'kafka-secure-evidence': ('dmo-kafka-secure-evidence.json',
         {'brokers':3,'replication_factor':3,'min_in_sync_replicas':2,'client_mtls':True,
          'tls_negative_checks_per_broker':3,'tls_brokers_checked':3,
+         'acl_visibility_initial':True,'acl_visibility_failover':True,'acl_visibility_rejoin':True,
+         'explicit_ingress_topic_denial':True,
          'missing_client_certificate_denied':True,'untrusted_ca_denied':True,'wrong_hostname_denied':True,
          'foreign_topic_write_denied':True,'reader_write_denied':True,'ingress_client_denial_propagated':True,
          'leader_loss_recovered':True,'replica_rejoined':True,'ordered_records_verified':3,
