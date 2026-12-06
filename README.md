@@ -1,18 +1,63 @@
 # DataManOne v1.0.0
 
-**Feature-frozen v1.0.0 release staging.** The qualified RC61 baseline passed all 17 CI jobs; all 15 original archive sizes and SHA-256 digests were independently verified. The final 1.0.0 source must pass its own exact-commit qualification and evidence assessment before publication of the stable tag. See [release and installation guide](docs/V1_RELEASE.md), [changelog](CHANGELOG.md), [feature scope](docs/FEATURE_STATUS.md), [security](docs/SECURITY.md), and [validation](docs/VALIDATION.md). Historical RC guides remain in `docs/`. Single GPL-3.0 edition, no feature paywalls.
+**Open-source database activity monitoring, security governance and operational visibility.**
 
-**One platform. Complete database security as the project goal.**
+[![Tests](https://github.com/ManeeshNandan/DataManOne/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/ManeeshNandan/DataManOne/actions/workflows/test.yml)
+[![Release validation](https://github.com/ManeeshNandan/DataManOne/actions/workflows/release-validation.yml/badge.svg?branch=main)](https://github.com/ManeeshNandan/DataManOne/actions/workflows/release-validation.yml)
+[![Native lab](https://github.com/ManeeshNandan/DataManOne/actions/workflows/native-qualification.yml/badge.svg?branch=main)](https://github.com/ManeeshNandan/DataManOne/actions/workflows/native-qualification.yml)
+[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 
-DataManOne is a single-edition open-source database activity monitoring platform. No paid modules, licence-key checks, telemetry or mandatory cloud services. The v1.0.0 scope covers tested PostgreSQL monitoring, local portal controls, restricted gateway functionality, and the documented connector profiles. It is **not independently certified for production or a universal database firewall**. Read `docs/FEATURE_STATUS.md` before deployment.
+DataManOne helps database administrators, security teams and platform engineers collect database activity metadata, investigate suspicious behavior, manage security policies and maintain audit evidence in a self-hosted environment. All included capabilities are available in one edition, with no license-key checks, paid feature gates or mandatory cloud services.
 
-## Quick start (development)
+[Getting started](#getting-started) | [Database support](#database-support) | [Deployment](#deployment) | [Security](#security-and-privacy) | [Documentation](#documentation)
 
-Python 3.11–3.13 recommended. SQLite is enabled only in development; production settings require PostgreSQL. Django 5.2 LTS and dependency installation require access to PyPI or a trusted package mirror.
+## Capabilities
 
-Linux/macOS:
+- **Database activity monitoring:** native PostgreSQL pgAudit collection, searchable events and policy-based alerts.
+- **Security governance:** organization-scoped access, role-based permissions, local MFA, sensitive-object access and failed-authentication detection.
+- **Collector management:** scoped enrollment and credentials, health monitoring, durable local buffering and replay deduplication.
+- **Restricted PostgreSQL gateway:** approved query catalogs, typed parameters, mTLS client identities and role-based output masking.
+- **Audit evidence:** retention and hold controls, signed archive contracts, backup and recovery tooling.
+- **Integration and resilience:** documented connector profiles, Kafka ingestion and notification delivery rehearsals, metadata-based classification and posture assessment.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Authorized database audit sources] --> B[Collectors and local spool]
+    B -->|HTTPS| C[DataManOne ingestion API]
+    B -. Optional Kafka profile .-> K[Kafka]
+    K --> C
+    C --> D[(PostgreSQL event store)]
+    C --> E[Policy evaluation and alerts]
+    D --> F[Web portal and reports]
+    E --> F
+    E -. Notification outbox .-> G[SMTP or configured integration]
+```
+
+The reference server stack is Python, Django 5.2 LTS, PostgreSQL, Gunicorn, Nginx and systemd. SQLite is for local development only. The restricted gateway and optional integration profiles have separate configuration and qualification boundaries.
+
+## Database support
+
+| Engine | Implemented and lab-tested profile |
+| --- | --- |
+| PostgreSQL 16 | Native pgAudit monitoring and restricted gateway |
+| MariaDB 10.11 | Native audit-file collection |
+| MySQL 8.4 Community | General-log diagnostic projection; not Enterprise Audit |
+| SQL Server 2022 | Native audit export projection; live ODBC transport not qualified |
+| Oracle Database Free | Unified audit export projection; live TCPS polling not qualified |
+| ClickHouse 25.8 | Query-log projection; live HTTPS polling not qualified |
+| MongoDB 8.0 Community | Diagnostic profiler projection; not Enterprise Audit |
+| Redis 7.2 | TLS-protected ACL denial observations; not full command audit |
+
+Support refers to the specific profiles tested in disposable labs, not complete vendor audit coverage or transparent firewall enforcement across engines. See the [feature matrix](docs/FEATURE_STATUS.md).
+
+## Getting started
+
+For local evaluation, use Python 3.11-3.13 and synthetic data. Python 3.12 is the native reference profile.
 
 ```bash
+git clone https://github.com/ManeeshNandan/DataManOne.git
 cd DataManOne
 python3 -m venv .venv
 source .venv/bin/activate
@@ -26,83 +71,77 @@ python manage.py demo_data
 python manage.py runserver 127.0.0.1:8000
 ```
 
-Windows PowerShell (activate and set the variable before running the same manage.py commands):
+On Windows PowerShell, create the environment with `py -3 -m venv .venv`, activate with `.\.venv\Scripts\Activate.ps1`, install requirements and set `$env:DMO_DEBUG = "1"` before running the management commands.
 
-```powershell
-cd DataManOne
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-$env:DMO_DEBUG = "1"
-python manage.py check
-python manage.py makemigrations --check --dry-run
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py demo_data
-python manage.py runserver 127.0.0.1:8000
-```
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and sign in. The demo is synthetic. Never expose Django's development server publicly.
 
-Visit http://127.0.0.1:8000 and log in. Demo data is explicitly synthetic, never collected from a real database. Do not run the development server on a public network. If the migration drift check fails, inspect the output and reconcile it before continuing. RC12 CI passed migration consistency checks.
+### Connect an authorized PostgreSQL source
 
-## Real collector workflow
-
-1. In Django `/admin/`, create an Organisation and assign existing users via Membership. Only platform superusers access Django admin. For testing you may use the demo organisation; for real data create a new one.
-2. In the web portal, switch to your organisation. Create an asset, enroll a collector for it, and securely copy the one-time bearer token. Install default policies in Security policies.
-3. On an **authorised** PostgreSQL host, configure native audit logging as described in `docs/POSTGRESQL.md`. Give the collector read-only log access, never broad database administration permissions.
-4. Copy the project directory to the collector host (the agent itself uses only standard library). Run from the repository root:
+1. Create an organization and membership in Django admin; sign in to the portal and select the organization.
+2. Create a database asset, enroll a collector, securely store its one-time bearer token and install the default security policies.
+3. Configure source auditing using the [PostgreSQL guide](docs/POSTGRESQL.md). Give a dedicated collector account read-only access to the required audit files.
+4. Set `DMO_AGENT_TOKEN` through a protected environment or secret manager and start the collector from the project directory:
 
 ```bash
-# Set DMO_AGENT_TOKEN securely via an environment file or secret manager.
 python -m agent.collector --server https://security.example.org \
   --logs '/var/log/postgresql/*.json' --format pg-json \
   --spool /var/lib/datamanone-agent/spool.sqlite3
 ```
 
-For a local synthetic test, set the token in your environment and run:
+Check ingestion, rejected records and spool health. Collector heartbeats do not prove complete audit coverage.
+
+## Deployment
+
+The tested native reference profile is Ubuntu 24.04 LTS, Python 3.12, PostgreSQL 16, Gunicorn, Nginx, systemd and HTTPS. Follow the [release and installation guide](docs/V1_RELEASE.md) and [deployment guide](docs/DEPLOYMENT.md) for staging, configuration, backup and rollback. Docker, Helm and Kubernetes files are deployment examples, not certified cluster installations.
+
+Check source integrity from a clean checkout:
 
 ```bash
-python -m agent.collector --server http://127.0.0.1:8000 \
-  --allow-local-http --logs tests/sample_pg.jsonl --format pg-json \
-  --spool local-agent.sqlite3 --once
+python -m operations.release verify
 ```
 
-The collector records checkpoints and buffers unsent events in SQLite. The server deduplicates by asset and source event ID. No raw SQL text or bind values are sent; event metadata and object identifiers are still confidential. A source log may contain sensitive SQL: configure it accordingly. If the collector reports rejected records, investigate format/permissions and source coverage. Do not treat heartbeats as evidence of complete auditing.
+An unsigned manifest verifies file integrity, not publisher identity. If a trusted publisher supplies a detached signature, verify it with the independently obtained public key and expected fingerprint as described in the release guide.
 
-## Included add-ons
+## Validation and release status
 
-All included in the same edition, configurable per organisation: robust row-volume anomaly detection, failed authentication bursts, sensitive object access alerts, and metadata-based PostgreSQL posture assessment. Heuristic classification runs on submitted column names only. No external AI API or dynamic executable plugin downloads.
+The feature-frozen 1.0.0 baseline at [641a9c8](https://github.com/ManeeshNandan/DataManOne/commit/641a9c8afc6861ae55e894bc8f7641b9e9fb5a2f) passed all 17 CI jobs across [Tests](https://github.com/ManeeshNandan/DataManOne/actions/runs/47611066434), [Release validation](https://github.com/ManeeshNandan/DataManOne/actions/runs/47611066440) and [Native production lab](https://github.com/ManeeshNandan/DataManOne/actions/runs/47611066525). The 15 original evidence archives were downloaded and their sizes and SHA-256 digests verified. Results include native installation, portal isolation, restricted gateway, rollback/re-upgrade, local recovery and secure Kafka labs.
 
-## Tests
+Review the [validation record](docs/VALIDATION.md) and the workflow results for the exact checkout being deployed. A stable version tag requires exact-commit qualification and publication. The lab results do not establish production capacity, external infrastructure qualification or independent security certification.
+
+Run development checks locally after installing the requirements:
 
 ```bash
 python -m unittest discover -s tests -v
-# With dependencies installed and DMO_DEBUG=1:
 python manage.py check
+python manage.py makemigrations --check --dry-run
 python manage.py test dam
 ```
 
-RC12 GitHub CI passed Django checks, migrations, SQLite and PostgreSQL integration, Bandit and the strict Python dependency audit. RC13 adds a separate native Ubuntu qualification workflow. Check the current commit results before deployment. Independent penetration testing is still required.
+Use the debug environment from the quick start; do not run development tests against a production database.
 
-## Production readiness and deployment
+## Security and privacy
 
-Read `docs/DEPLOYMENT.md`, `docs/SECURITY.md`, `docs/FEATURE_STATUS.md` and `docs/API.md`. Templates for native Ubuntu/systemd/Nginx deployment are provided. Do not deploy to production or process real patient or customer data until a security review, integration test, failure/recovery test and capacity test are complete.
+- Use only on authorized systems. Source audit logs and collected metadata can contain confidential information.
+- Use verified TLS, restricted service roles, protected credentials, local MFA and least-privilege access.
+- The documented metadata collector does not transmit raw SQL text or bind values; audit source coverage and privacy configuration remain operator responsibilities.
+- The restricted gateway is not a universal transparent database firewall.
+- Before sensitive production use, complete independent VAPT, publisher trust establishment, representative capacity testing, site-specific recovery and infrastructure validation, and owner acceptance.
 
-## Licence
+Report vulnerabilities using the [security policy](SECURITY.md). See the [security guide](docs/SECURITY.md) for deployment responsibilities and known limitations.
 
-GPL-3.0-only is included in `LICENSE` (an actual complete licence file). The earlier design proposed AGPL-3.0; the initial package uses GPL-3.0-only because the canonical AGPL text could not be retrieved in the build environment. Review this choice and third-party dependencies before publishing. No commercial feature restrictions are implemented. The product name and trademark have not been legally cleared.
+## Documentation
 
-## Native Ubuntu deployment (RC8)
+| Resource | Purpose |
+| --- | --- |
+| [Release and installation](docs/V1_RELEASE.md) | Native staging, upgrade, rollback and publication |
+| [Feature status](docs/FEATURE_STATUS.md) | Supported scope and limitations |
+| [Deployment](docs/DEPLOYMENT.md) | Infrastructure and operational setup |
+| [PostgreSQL](docs/POSTGRESQL.md) | Source auditing and collector setup |
+| [API](docs/API.md) | Integration contracts |
+| [Validation](docs/VALIDATION.md) | CI and qualification evidence |
+| [Changelog](CHANGELOG.md) | Release history |
+| [Contributing](CONTRIBUTING.md) | Development and contributions |
 
-See [RC8 native installation and monitoring](docs/RC8_UPGRADE.md). The fresh installer stages reviewed offline wheels and deployment files without starting services or migrating the database.
+## License
 
-## RC9 performance and compatibility
-
-`python -m operations.ingestion_benchmark --count 10000` measures the file collector and local HTTP fixture. `python -m operations.ingestion_benchmark --django --count 1000` requires Django and exercises the real ingestion view in a disposable SQLite lab. `python -m operations.compatibility` checks synthetic export contracts. These are not production capacity or vendor compatibility certifications.
-
-## RC10 security review
-
-Initial local MFA enrollment now requires out-of-band operator provisioning. See `docs/RC10_UPGRADE.md` before enabling local MFA or upgrading pending enrollments. Existing verified MFA users retain their keys. Run `python -m operations.security_review --out ../security-evidence` for a limited local source review; add `--online` for dependency advisory queries when installed. This is not VAPT.
-
-## RC11 production qualification
-
-Run `python -m operations.production_gate --out ../qualification --online` in a trusted isolated environment after installing the intended requirements and scanners. Supply `--public-key` with an independently trusted publisher key for signature verification. The default native profile now requires local MFA and a metrics token. No new migration. See `docs/RC11_PRODUCTION_GATE.md` for the remaining release gates.
+DataManOne is licensed under [GPL-3.0-only](LICENSE). Contributions, bug reports and responsible security disclosures are welcome through the project repository.
