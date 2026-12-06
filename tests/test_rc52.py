@@ -74,9 +74,9 @@ class EvidenceCollectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/'metadata'
             def run(args,**kw):
-                self.assertEqual(args[:6],['gh','api','--hostname','github.com','--method','GET'])
+                self.assertEqual(args[:6],['/usr/bin/gh','api','--hostname','github.com','--method','GET'])
                 self.assertTrue(kw['check'])
                 kw['stdout'].write(b'{}')
-            with patch('operations.collect_ci_evidence.subprocess.run',side_effect=run):
+            with patch('operations.collect_ci_evidence.executable',return_value='/usr/bin/gh'), patch('operations.collect_ci_evidence.subprocess.run',side_effect=run):
                 retrieve('repos/example/project/actions/runs/1',path,10,cwd=Path(tmp))
                 self.assertEqual(path.read_bytes(),b'{}')

@@ -5,20 +5,39 @@ No automatic branch promotion, signature or production approval.
 """
 import argparse
 import json
-import os
 from pathlib import Path
 import re
-import subprocess
+import shutil
+import subprocess  # nosec B404 - fixed read-only operator CLI commands
 import zipfile
 
 from operations import ci_evidence, release
 
 
+def executable(name):
+    # The operator supplies a trusted installation/PATH. Never search in
+    # the inspected checkout or use a relative executable.
+    location=shutil.which(name)
+    if location is None or not Path(location).is_absolute():
+        raise ValueError('Required trusted CLI is unavailable')
+    return str(Path(location).resolve(strict=True))
+
+
+def valid_endpoint(endpoint):
+    if not isinstance(endpoint,str):
+        return False
+    match=re.fullmatch(r'repos/([^/]+/[^/]+)/actions/(?:runs/[1-9][0-9]*(?:/attempts/1/jobs\?per_page=100|/artifacts\?per_page=100)?|artifacts/[1-9][0-9]*/zip)',endpoint)
+    return match is not None and ci_evidence.valid_repository(match.group(1))
+
+
 def retrieve(endpoint, destination, limit, *, cwd):
     # Use fixed API host and validated path components, never a metadata URL.
     # Stream directly to a new private file; don't buffer archive bytes in RAM.
+    ci_evidence.require(valid_endpoint(endpoint),'Invalid evidence API endpoint')
+    ci_evidence.require(ci_evidence.positive(limit) and limit<=ci_evidence.MAX_ARCHIVE,
+                        'Invalid download limit')
     with destination.open('xb') as stream:
-        subprocess.run(['gh','api','--hostname','github.com','--method','GET',endpoint],
+        subprocess.run([executable('gh'),'api','--hostname','github.com','--method','GET',endpoint],  # nosec B603 B607 - absolute resolved CLI, validated fixed GET endpoint, no shell
                        cwd=cwd, stdout=stream, stderr=subprocess.DEVNULL,
                        check=True, timeout=90)
     ci_evidence.require(0 < destination.stat().st_size <= limit,
@@ -26,8 +45,11 @@ def retrieve(endpoint, destination, limit, *, cwd):
 
 
 def checkout_commit(source):
-    result=subprocess.run(['git','rev-parse','--verify','HEAD'],cwd=source,
-                          check=True,capture_output=True,text=True,timeout=15)
+    try:
+        result=subprocess.run([executable('git'),'rev-parse','--verify','HEAD'],cwd=source,  # nosec B603 B607 - absolute resolved CLI, constant argv, no shell
+                              check=True,capture_output=True,text=True,timeout=15)
+    except (OSError,subprocess.SubprocessError) as exc:
+        raise ValueError('Expected a readable Git checkout') from exc
     return result.stdout.strip()
 
 
@@ -36,7 +58,7 @@ def collect(source, destination, repository, commit, run_ids, *, fetch=retrieve)
     destination=Path(destination).resolve()
     ci_evidence.require(isinstance(commit,str) and re.fullmatch(r'[0-9a-f]{40}',commit),
                         'Invalid expected commit')
-    ci_evidence.require(isinstance(repository,str) and re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',repository),
+    ci_evidence.require(ci_evidence.valid_repository(repository),
                         'Invalid expected repository')
     ci_evidence.require(set(run_ids)==set(ci_evidence.CONTRACT)
                         and all(ci_evidence.positive(i) for i in run_ids.values())

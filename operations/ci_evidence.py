@@ -42,6 +42,13 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def valid_repository(repository):
+    """Accept one owner and one repository; never URL or dot-path components."""
+    return (isinstance(repository,str)
+            and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}',repository) is not None
+            and repository.split('/')[1] not in ('.','..'))
+
+
 def positive(value):
     return type(value) is int and value > 0
 
@@ -125,7 +132,7 @@ def native_report(archive):
 
 def evaluate(source, evidence, repository, commit):
     require(isinstance(commit,str) and re.fullmatch(r'[0-9a-f]{40}',commit), 'Invalid expected commit')
-    require(isinstance(repository,str) and re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',repository),
+    require(valid_repository(repository),
             'Invalid expected repository')
     source, evidence = Path(source), Path(evidence)
     release.verify(source)
