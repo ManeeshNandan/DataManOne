@@ -2,6 +2,8 @@
 
 **Open-source database activity monitoring, security governance and operational visibility.**
 
+[Product website (GitHub Pages)](https://maneeshnandan.github.io/DataManOne/) · [Website source](https://github.com/ManeeshNandan/DataManOne/tree/gh-pages)
+
 [![Tests](https://github.com/ManeeshNandan/DataManOne/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/ManeeshNandan/DataManOne/actions/workflows/test.yml)
 [![Release validation](https://github.com/ManeeshNandan/DataManOne/actions/workflows/release-validation.yml/badge.svg?branch=main)](https://github.com/ManeeshNandan/DataManOne/actions/workflows/release-validation.yml)
 [![Native lab](https://github.com/ManeeshNandan/DataManOne/actions/workflows/native-qualification.yml/badge.svg?branch=main)](https://github.com/ManeeshNandan/DataManOne/actions/workflows/native-qualification.yml)
