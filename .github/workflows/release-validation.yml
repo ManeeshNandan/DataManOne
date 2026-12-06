@@ -13,6 +13,7 @@ jobs:
       - run: python -m pip install -r requirements.txt -r requirements-analytics.txt
       - run: python -m pip check
       - run: python -m operations.release verify
+      - run: python -m operations.deployment_contract --out /tmp/dmo-deployment-contract.json
       - run: python -m ci.signature_probe /tmp/dmo-signature-evidence.json
       - run: python -m operations.release sbom --out /tmp/dmo-python-sbom.json
       - run: python -m operations.validate_release --out /tmp/dmo-release-validation.json
@@ -23,6 +24,7 @@ jobs:
         with:
           name: development-release-evidence
           path: |
+            /tmp/dmo-deployment-contract.json
             /tmp/dmo-signature-evidence.json
             /tmp/dmo-python-sbom.json
             /tmp/dmo-release-validation.json

@@ -12,6 +12,7 @@ import subprocess  # nosec B404 - local operator or fixed validation commands on
 import sys
 from datetime import datetime, timezone
 from operations import release, validate_release, security_review
+from operations.deployment_contract import check as deployment_check
 
 EXTERNAL_GATES = (
     'production_configuration_and_tls', 'deployed_dependency_and_os_audit',
@@ -20,6 +21,25 @@ EXTERNAL_GATES = (
     'end_to_end_load_and_resource_limits', 'backup_restore_and_ha_rehearsal',
     'independent_vapt_and_remediation', 'operator_pilot_and_change_approval',
 )
+
+
+LOCAL_GATES = (
+    'source_integrity', 'publisher_signature', 'deployment_version_consistency',
+    'base_dependency_versions', 'installed_dependency_consistency', 'audit_format_fixtures',
+    *(name for name, _ in validate_release.STEPS),
+    'limited_ast_review', 'bandit', 'pip_audit', 'final_source_integrity',
+)
+
+
+def local_gate_summary(rows):
+    """Require exactly one successful result for every expected local gate."""
+    names = [row.get('gate') for row in rows]
+    missing = sorted(set(LOCAL_GATES) - set(names))
+    unexpected = sorted(set(names) - set(LOCAL_GATES))
+    duplicate = sorted({name for name in names if names.count(name) > 1})
+    failed = sorted({row['gate'] for row in rows if row.get('status') != 'passed'})
+    return {'missing': missing, 'unexpected': unexpected, 'duplicate': duplicate,
+            'failed': failed, 'passed': not (missing or unexpected or duplicate or failed)}
 
 
 def command_gate(name, args, root, env, timeout):
@@ -77,10 +97,12 @@ def evaluate(root, out, public_key=None, online=False, timeout=300):
             raise ValueError('Use an independently trusted public key outside the release tree')
     out.mkdir(mode=0o700, exist_ok=False)
     rows = [integrity_gate(root)]
+    initial_digest = release.digest(root/release.MANIFEST) if rows[0]['status']=='passed' else None
     rows.append(integrity_gate(root, public_key) if public_key else
                 {'gate': 'publisher_signature', 'status': 'blocked', 'reason': 'No independently trusted publisher key supplied'})
     if rows[0]['status'] == 'passed' and rows[1]['status'] != 'failed':
         env = validate_release.lab_environment(os.environ, out)
+        rows.append(deployment_check(root, release.VERSION))
         rows.append(required_dependencies(root))
         rows.append(command_gate('installed_dependency_consistency', ['-m', 'pip', 'check'], root, env, timeout))
         rows.append(command_gate('audit_format_fixtures', ['-m', 'operations.compatibility'], root, env, timeout))
@@ -95,10 +117,16 @@ def evaluate(root, out, public_key=None, online=False, timeout=300):
         (out/'python-sbom.json').write_bytes(release.canonical(release.environment_sbom()))
     else:
         rows.append({'gate':'local_execution','status':'not_run','reason':'Integrity or supplied publisher signature failed'})
-    local_passed = all(row['status']=='passed' for row in rows)
+    final = integrity_gate(root, public_key)
+    unchanged = (initial_digest is not None and final['status']=='passed'
+                 and release.digest(root/release.MANIFEST)==initial_digest)
+    rows.append({'gate':'final_source_integrity','status':'passed' if unchanged else 'failed'})
+    local_summary = local_gate_summary(rows)
+    local_passed = local_summary['passed']
     rows.extend({'gate': name, 'status': 'not_run', 'reason': 'Requires authorised environment-specific evidence'} for name in EXTERNAL_GATES)
     report = {'version': release.VERSION, 'created_utc': datetime.now(timezone.utc).isoformat(),
-              'manifest_sha256': release.digest(root/release.MANIFEST) if rows[0]['status']=='passed' else None,
+              'manifest_sha256': initial_digest,
+              'local_gate_summary': local_summary,
               'local_gates_passed': local_passed, 'production_approved': False,
               'scope': 'Local evidence only; independent and environment-specific gates remain required',
               'gates': rows}
