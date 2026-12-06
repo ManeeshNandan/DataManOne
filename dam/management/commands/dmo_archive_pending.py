@@ -1,14 +1,14 @@
 """Archive by unmarked event identity rather than a high-water PK cursor."""
-import json,os
+import os
 from pathlib import Path
 from datetime import datetime
 from urllib.parse import urlsplit
 from django.core.management.base import BaseCommand,CommandError
-from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from dam.models import Organisation,Event,ArchiveReceipt,ArchiveMembership
 from dam.services import audit
 from enterprise.archive import seal
+from operations.archive_records import event_record
 from enterprise.worm import store
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 class Command(BaseCommand):
@@ -28,8 +28,7 @@ class Command(BaseCommand):
                 # Never skip a late-committing transaction due to PK allocation order.
                 events=list(Event.objects.filter(asset__organisation=org,archivemembership__isnull=True).select_related('asset').order_by('pk')[:o['limit']])
                 if not events:self.stdout.write('No pending events.');return
-                fields=('id','source_id','occurred_at','received_at','database','db_user','app','client_ip','session','operation','object_name','status','rows','duration_ms','fingerprint','risk')
-                records=[{**{f:getattr(e,f) for f in fields},'asset_id':e.asset.public_id} for e in events];records=json.loads(json.dumps(records,cls=DjangoJSONEncoder));bundle=seal(records,signing,str(org.pk),previous.digest if previous else '')
+                records=[event_record(e) for e in events];bundle=seal(records,signing,str(org.pk),previous.digest if previous else '')
                 result=store(client,os.environ['DMO_WORM_BUCKET'],bundle,signing.public_key(),max(o['days'],org.retention_days),org.pk,org.legal_hold)
                 receipt=ArchiveReceipt.objects.create(organisation=org,digest=result['digest'],previous=previous.digest if previous else '',object_key=result['key'],object_version=result['version'],retain_until=datetime.fromisoformat(result['retain_until']),event_count=len(events))
                 ArchiveMembership.objects.bulk_create([ArchiveMembership(event=e,receipt=receipt,source_id=e.source_id,asset_public_id=e.asset.public_id) for e in events]);audit(org,'archive_service','worm_batch_committed',receipt.digest)

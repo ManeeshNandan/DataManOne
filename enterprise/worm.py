@@ -1,11 +1,11 @@
 """Store verified signed archive in versioned S3 Object Lock COMPLIANCE mode."""
 import hashlib,base64, json
 from datetime import datetime,timezone,timedelta
-from .archive import verify,canonical
+from .archive import verify,canonical,decode_archive
 
 def store(client,bucket,bundle,public_key,days,scope,legal_hold=False):
     if type(days) is not int or not 1<=days<=3650 or type(scope) is not int or scope<1:raise ValueError('Invalid retention')
-    digest=verify(bundle,public_key,expected_scope=str(scope));payload=canonical(bundle)
+    digest=verify(bundle,public_key,expected_scope=str(scope));payload=canonical(bundle);decode_archive(payload)
     lock=client.get_object_lock_configuration(Bucket=bucket).get('ObjectLockConfiguration',{})
     if lock.get('ObjectLockEnabled')!='Enabled':raise ValueError('Object Lock is not enabled')
     if client.get_bucket_versioning(Bucket=bucket).get('Status')!='Enabled':raise ValueError('Versioning required')

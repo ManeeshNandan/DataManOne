@@ -288,12 +288,18 @@ class RetentionCoordinationTests(TransactionTestCase):
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
         from enterprise.retention_coordination import attest, approve
         from operations.distributed_retention import plan,reconcile
+        from operations.archive_records import event_record
         from .models import RetentionDecision, ArchiveMembership, Delivery
         from .services import ingest
         c=Ed25519PrivateKey.generate();s=Ed25519PrivateKey.generate()
         with patch.dict(os.environ,{'DMO_RETENTION_DEPLOYMENT':'test-lab','DMO_SINKS':''}):
             p=plan(self.org.pk);a={'kafka':attest(p,'kafka','review-kafka',s)};approval=approve(p,'policy-review',c,a)
-            with patch('operations.distributed_retention.execution_enabled'),patch('operations.distributed_retention.trusted_keys',return_value=(c.public_key(),{'kafka':s.public_key()})),patch('operations.distributed_retention.storage',return_value=(MagicMock(),'bucket',None)),patch('operations.distributed_retention.require_not_held'),patch('operations.distributed_retention.verify_remote',return_value={(str(self.asset.public_id),str(self.event.source_id))}):
+            with patch('operations.distributed_retention.execution_enabled'),patch('operations.distributed_retention.trusted_keys',return_value=(c.public_key(),{'kafka':s.public_key()})),patch('operations.distributed_retention.storage',return_value=(MagicMock(),'bucket',None)),patch('operations.distributed_retention.require_not_held'),patch('operations.distributed_retention.verify_remote_records',return_value={(str(self.asset.public_id),str(self.event.source_id)):event_record(self.event)}) as remote:
+                signed=event_record(self.event)
+                remote.return_value={(str(self.asset.public_id),str(self.event.source_id)):{**signed,'operation':'INSERT'}}
+                with self.assertRaises(ValueError):reconcile(p,approval,a,apply=True)
+                self.assertTrue(Event.objects.filter(pk=self.event.pk).exists());self.assertEqual(RetentionDecision.objects.count(),0)
+                remote.return_value={(str(self.asset.public_id),str(self.event.source_id)):signed}
                 self.assertFalse(reconcile(p,approval,a)['applied']);self.assertTrue(Event.objects.filter(pk=self.event.pk).exists())
                 self.assertTrue(reconcile(p,approval,a,apply=True)['applied']);self.assertFalse(Event.objects.filter(pk=self.event.pk).exists());self.assertEqual(RetentionDecision.objects.count(),1);self.assertEqual(Delivery.objects.count(),0)
                 self.assertTrue(ArchiveMembership.objects.filter(source_id=self.event.source_id,event__isnull=True).exists())

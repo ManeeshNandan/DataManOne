@@ -7,7 +7,8 @@ from django.db import transaction
 from django.utils import timezone
 from dam.models import Organisation, Event, Delivery, ArchiveReceipt, Alert
 from dam.services import audit
-from enterprise.retention import verify_remote, eligible_members
+from enterprise.retention import verify_remote_records, require_matching_records
+from operations.archive_records import event_record
 from enterprise.hold import require_not_held
 
 
@@ -38,13 +39,13 @@ def purge_verified(write, error):
                 receipt_ids = list(candidates.order_by('archivemembership__receipt_id').values_list('archivemembership__receipt_id', flat=True).distinct()[:10])
                 for rid in receipt_ids:
                     receipt = ArchiveReceipt.objects.get(pk=rid, organisation=org)
-                    rows = list(candidates.filter(archivemembership__receipt=receipt).order_by('pk').values_list('pk','asset__public_id','source_id')[:1000])
+                    rows = list(candidates.filter(archivemembership__receipt=receipt).select_related('asset').order_by('pk').select_for_update(of=('self',))[:1000])
                     if not rows: continue
                     require_not_held(client, bucket, receipt.object_key, receipt.object_version)
-                    archive_ids = verify_remote(client, bucket, {'organisation':oid,'key':receipt.object_key,'version':receipt.object_version,'digest':receipt.digest,'previous':receipt.previous,'retain_until':receipt.retain_until,'event_count':receipt.event_count}, key, now)
-                    ids = eligible_members(archive_ids, rows)
-                    locked = list(Event.objects.filter(pk__in=ids, asset__organisation=org).order_by('pk').select_for_update().values_list('pk',flat=True))
-                    if set(locked)!=set(ids) or Delivery.objects.filter(event_id__in=ids).exists() or Alert.objects.filter(event_id__in=ids).exists():
+                    archive_records = verify_remote_records(client, bucket, {'organisation':oid,'key':receipt.object_key,'version':receipt.object_version,'digest':receipt.digest,'previous':receipt.previous,'retain_until':receipt.retain_until,'event_count':receipt.event_count}, key, now)
+                    require_matching_records(archive_records, (event_record(event) for event in rows))
+                    ids = [event.pk for event in rows]
+                    if Delivery.objects.filter(event_id__in=ids).exists() or Alert.objects.filter(event_id__in=ids).exists():
                         raise ValueError('Event eligibility changed')
                     require_not_held(client, bucket, receipt.object_key, receipt.object_version)
                     Event.objects.filter(pk__in=ids, asset__organisation=org).delete()

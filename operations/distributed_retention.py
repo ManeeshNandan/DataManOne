@@ -12,7 +12,8 @@ from django.db import connection, transaction
 from django.utils import timezone
 from dam.models import Organisation, Event, Delivery, ArchiveMembership, RetentionDecision, Alert
 from dam.services import audit
-from enterprise.retention import verify_remote, eligible_members
+from enterprise.retention import verify_remote_records, require_matching_records
+from operations.archive_records import event_record
 from enterprise.hold import require_not_held
 from enterprise.retention_coordination import (MAX_EVENTS, validate_plan, verify_evidence, token, load_json)
 from operations.locks import maintenance_lock
@@ -121,11 +122,11 @@ def reconcile(plan_data, approval, attestations, *, apply=False):
                 current,receipt=snapshot(org,event,lock=True)
                 if current!=row or event.occurred_at>=timezone.now()-timedelta(days=org.retention_days):
                     raise ValueError('Plan no longer matches live event')
-                groups.setdefault(receipt.pk,(receipt,[]))[1].append((event.pk,event.asset.public_id,event.source_id))
+                groups.setdefault(receipt.pk,(receipt,[]))[1].append(event_record(event))
             for receipt,rows in groups.values():
                 require_not_held(client,bucket,receipt.object_key,receipt.object_version)
-                archive_ids=verify_remote(client,bucket,{'organisation':org.pk,'key':receipt.object_key,'version':receipt.object_version,'digest':receipt.digest,'previous':receipt.previous,'retain_until':receipt.retain_until,'event_count':receipt.event_count},key)
-                eligible_members(archive_ids,rows)
+                archive_records=verify_remote_records(client,bucket,{'organisation':org.pk,'key':receipt.object_key,'version':receipt.object_version,'digest':receipt.digest,'previous':receipt.previous,'retain_until':receipt.retain_until,'event_count':receipt.event_count},key)
+                require_matching_records(archive_records,rows)
             # Recheck time/holds after external calls. External hold changes must be coordinated by operators.
             verify_evidence(plan_data,approval,attestations,coordinator,sinks,deployment())
             for receipt,_ in groups.values():

@@ -3,7 +3,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand,CommandError
 from django.core.serializers.json import DjangoJSONEncoder
 from dam.models import Organisation,Event
-from enterprise.archive import seal,verify,canonical
+from enterprise.archive import seal,verify,canonical,load_archive
 from cryptography.hazmat.primitives.serialization import load_pem_private_key,load_pem_public_key
 class Command(BaseCommand):
     help='Export a bounded signed audit batch or verify an archive. Does not delete source records.'
@@ -13,7 +13,7 @@ class Command(BaseCommand):
         try:
             key=Path(o['key']).read_bytes()
             if o['verify']:
-                bundle=json.loads(Path(o['verify']).read_text());digest=verify(bundle,load_pem_public_key(key),o['previous'] or None,str(o['org']) if o['org'] else None);self.stdout.write('Verified '+digest);return
+                bundle=load_archive(o['verify']);digest=verify(bundle,load_pem_public_key(key),o['previous'] or None,str(o['org']) if o['org'] else None);self.stdout.write('Verified '+digest);return
             if not o['org'] or not o['output'] or not 1<=o['limit']<=100000 or o['after']<0:raise ValueError('Specify org, output and valid limits')
             Organisation.objects.get(pk=o['org'])
             fields=('id','asset_id','source_id','occurred_at','received_at','database','db_user','app','client_ip','session','operation','object_name','status','rows','duration_ms','fingerprint','risk')

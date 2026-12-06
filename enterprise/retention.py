@@ -1,17 +1,26 @@
 """Remote immutable archive verification before local deletion."""
 import base64
 import hashlib
-import json
 from datetime import datetime, timezone
-from .archive import verify
-
-MAX_ARCHIVE = 100 * 1024 * 1024
+from .archive import verify, decode_archive, canonical, MAX_ARCHIVE, MAX_RECORDS, HEX
 
 
-def verify_remote(client, bucket, receipt, public_key, now=None):
+def identity(row):
+    values = (row.get('asset_id'), row.get('source_id'))
+    if any(not isinstance(v, str) or not 1 <= len(v) <= 128 for v in values):
+        raise ValueError('Invalid archive member identity')
+    return values
+
+
+def verify_remote_records(client, bucket, receipt, public_key, now=None):
     now = now or datetime.now(timezone.utc)
     scope = str(receipt['organisation'])
-    if receipt['key'] != f"audit/{scope}/{receipt['digest']}.json" or not receipt['version'] or receipt['version'] == 'null':
+    if (type(receipt['organisation']) is not int or receipt['organisation'] < 1 or
+            not isinstance(receipt['digest'], str) or not HEX.fullmatch(receipt['digest']) or
+            not isinstance(receipt['previous'], str) or (receipt['previous'] and not HEX.fullmatch(receipt['previous'])) or
+            receipt['key'] != f"audit/{scope}/{receipt['digest']}.json" or
+            not isinstance(receipt['version'], str) or not 1 <= len(receipt['version']) <= 1024 or receipt['version'] == 'null' or
+            type(receipt['event_count']) is not int or not 1 <= receipt['event_count'] <= MAX_RECORDS):
         raise ValueError('Invalid archive receipt')
     args = {'Bucket': bucket, 'Key': receipt['key'], 'VersionId': receipt['version']}
     ret = client.get_object_retention(**args)['Retention']
@@ -28,20 +37,32 @@ def verify_remote(client, bucket, receipt, public_key, now=None):
         body.close()
     if len(raw) != size or base64.b64encode(hashlib.sha256(raw).digest()).decode() != meta.get('ChecksumSHA256'):
         raise ValueError('Archive checksum mismatch')
-    bundle = json.loads(raw)
+    bundle = decode_archive(raw)
     if verify(bundle, public_key, expected_previous=receipt['previous'], expected_scope=scope) != receipt['digest']:
         raise ValueError('Archive digest mismatch')
     records = bundle['body']['records']
-    if not isinstance(records, list) or len(records) != receipt['event_count']:
+    if len(records) != receipt['event_count']:
         raise ValueError('Archive count mismatch')
-    ids = {(str(row['asset_id']), str(row['source_id'])) for row in records}
-    if len(ids) != len(records):
+    members = {identity(row): row for row in records}
+    if len(members) != len(records):
         raise ValueError('Duplicate archive members')
-    return ids
+    return members
+
+
+def verify_remote(client, bucket, receipt, public_key, now=None):
+    """Compatibility helper for membership-only consumers; not a purge decision."""
+    return set(verify_remote_records(client, bucket, receipt, public_key, now))
 
 
 def eligible_members(archive_ids, candidates):
-    """Require every candidate identity to be present in the signed bundle."""
     if any((str(asset), str(source)) not in archive_ids for _, asset, source in candidates):
         raise ValueError('Archive membership mismatch')
     return [pk for pk, _, _ in candidates]
+
+
+def require_matching_records(archived, current):
+    """Compare the entire signed v1 event projection, not just its identity."""
+    for row in current:
+        key = identity(row)
+        if key not in archived or canonical(archived[key]) != canonical(row):
+            raise ValueError('Archived event content mismatch; retain source')
