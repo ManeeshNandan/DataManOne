@@ -11,6 +11,12 @@ from operations.validate_release import STEPS
 MAX_REPORT = 2 * 1024 * 1024
 
 CONNECTORS = {
+    'kafka-secure-evidence': ('dmo-kafka-secure-evidence.json',
+        {'brokers':3,'replication_factor':3,'min_in_sync_replicas':2,'client_mtls':True,
+         'missing_client_certificate_denied':True,'untrusted_ca_denied':True,'wrong_hostname_denied':True,
+         'foreign_topic_write_denied':True,'reader_write_denied':True,'ingress_client_denial_propagated':True,
+         'leader_loss_recovered':True,'replica_rejoined':True,'ordered_records_verified':3,
+         'inter_broker_tls_qualified':False,'cross_host_qualified':False}),
     'mariadb-native-connector-evidence': ('dmo-mariadb-evidence.json',
         {'format':'mariadb-utc-csv','unique_events':6,'replayed_events':6,
          'table_read_detected':True,'table_write_detected':True,'policy_alert':True,'query_marker_excluded':True}),

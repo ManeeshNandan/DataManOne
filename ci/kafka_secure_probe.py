@@ -1,0 +1,181 @@
+"""Verified client mTLS/ACL and replicated failover in a single-host CI lab."""
+import json
+import os
+from pathlib import Path
+import sys
+import time
+import uuid
+from datetime import datetime, timezone
+
+from agent.kafka_client import KafkaClient
+
+BOOTSTRAP = '127.0.0.1:19501,127.0.0.1:19502,127.0.0.1:19503'
+TOPIC = 'dmo.ci.secure'
+OTHER = 'dmo.ci.denied'
+GROUP = 'dmo-ci-secure-reader'
+
+
+def tls(root, identity):
+    result = {'bootstrap.servers':BOOTSTRAP,'security.protocol':'SSL',
+              'ssl.ca.location':str(root/'ca.pem'),'enable.ssl.certificate.verification':True,
+              'ssl.endpoint.identification.algorithm':'https','broker.address.family':'v4'}
+    if identity is not None:
+        result.update({'ssl.certificate.location':str(root/(identity+'.pem')),
+                       'ssl.key.location':str(root/(identity+'.key'))})
+    return result
+
+
+def wait_partition(admin, predicate):
+    deadline=time.monotonic()+120
+    while time.monotonic()<deadline:
+        try:
+            part=admin.list_topics(TOPIC,timeout=3).topics[TOPIC].partitions[0]
+            if part.error is None and predicate(part):
+                return part
+        except Exception:
+            pass
+        time.sleep(1)
+    raise RuntimeError('Expected secure replica state not reached')
+
+
+def event(index):
+    return {'source_id':str(uuid.uuid5(uuid.NAMESPACE_OID,'dmo-secure:'+str(index))),
+            'occurred_at':datetime.now(timezone.utc).isoformat(),'operation':'SELECT'}
+
+
+def send(root,index,topic=TOPIC):
+    os.environ.update(DMO_AGENT_INGRESS_TOPIC=topic,DMO_KAFKA_BROKERS=BOOTSTRAP,
+                      DMO_KAFKA_CA=str(root/'ca.pem'),DMO_KAFKA_CERT=str(root/'writer.pem'),
+                      DMO_KAFKA_KEY=str(root/'writer.key'),DMO_KAFKA_TOPIC='dmo.ci.outbound')
+    client=KafkaClient(None)
+    if client.send('events',[event(index)])!={'accepted':1,'duplicates':0}:
+        raise RuntimeError('Secure producer acknowledgement mismatch')
+
+
+def verify(root,count):
+    from confluent_kafka import Consumer, TopicPartition
+    c=Consumer({**tls(root,'reader'),'group.id':GROUP,'enable.auto.commit':False,
+                'enable.auto.offset.store':False,'auto.offset.reset':'earliest'})
+    try:
+        c.assign([TopicPartition(TOPIC,0,0)])
+        deadline=time.monotonic()+45
+        actual=[]
+        while len(actual)<count and time.monotonic()<deadline:
+            msg=c.poll(1)
+            if msg is not None:
+                if msg.error():
+                    raise RuntimeError('Secure reader failed')
+                actual.append((msg.offset(),json.loads(msg.value())['source_id']))
+        expected=[(i,event(i)['source_id']) for i in range(count)]
+        if actual!=expected or c.get_watermark_offsets(TopicPartition(TOPIC,0),timeout=10,cached=False)!=(0,count):
+            raise RuntimeError('Secure replicated record mismatch')
+    finally:
+        c.close()
+
+
+def expect_tls_denial(config):
+    from confluent_kafka import KafkaException
+    from confluent_kafka.admin import AdminClient
+    try:
+        metadata=AdminClient(config).list_topics(timeout=6)
+    except KafkaException:
+        return
+    if metadata.brokers:
+        raise RuntimeError('Untrusted client unexpectedly received broker metadata')
+
+
+def denied_write(root,identity,topic):
+    from confluent_kafka import Producer,KafkaError
+    p=Producer({**tls(root,identity),'acks':'all','message.timeout.ms':10000})
+    errors=[]
+    p.produce(topic,value=json.dumps(event(99)),callback=lambda err,msg:errors.append(err))
+    if p.flush(12)!=0 or len(errors)!=1 or errors[0] is None or errors[0].code()!=KafkaError.TOPIC_AUTHORIZATION_FAILED:
+        raise RuntimeError('Expected explicit topic ACL rejection')
+
+
+def prepare(root,admin):
+    from confluent_kafka.admin import NewTopic,AclBinding,ResourceType,ResourcePatternType,AclOperation,AclPermissionType
+    deadline=time.monotonic()+120
+    while time.monotonic()<deadline:
+        try:
+            if set(admin.list_topics(timeout=3).brokers)=={1,2,3}:
+                break
+        except Exception:
+            pass
+        time.sleep(1)
+    else:
+        raise RuntimeError('Secure broker cluster unavailable')
+    for future in admin.create_topics([NewTopic(name,num_partitions=1,replication_factor=3,
+               config={'min.insync.replicas':'2','unclean.leader.election.enable':'false'})
+               for name in (TOPIC,OTHER)],operation_timeout=30).values():
+        future.result(45)
+    def acl(resource,name,identity,operation):
+        return AclBinding(resource,name,ResourcePatternType.LITERAL,'User:CN=dmo-'+identity,'*',operation,AclPermissionType.ALLOW)
+    rules=[acl(ResourceType.TOPIC,TOPIC,'writer',AclOperation.WRITE),
+           acl(ResourceType.CLUSTER,'kafka-cluster','writer',AclOperation.IDEMPOTENT_WRITE),
+           acl(ResourceType.TOPIC,TOPIC,'reader',AclOperation.READ),
+           acl(ResourceType.GROUP,GROUP,'reader',AclOperation.READ)]
+    for future in admin.create_acls(rules).values():
+        future.result(30)
+    leader=wait_partition(admin,lambda p:set(p.isrs)=={1,2,3} and p.leader in (1,2,3)).leader
+    # Positive controls bracket the negative checks. Explicit topic rejection,
+    # rather than a generic timeout, is required for ACL evidence.
+    send(root,0)
+    verify(root,1)
+    denied_write(root,'writer',OTHER)
+    denied_write(root,'reader',TOPIC)
+    try:
+        send(root,99,OTHER)
+    except RuntimeError:
+        pass
+    else:
+        raise RuntimeError('Ingress client accepted unauthorized topic')
+    expect_tls_denial(tls(root,None))
+    expect_tls_denial({**tls(root,'writer'),'ssl.ca.location':str(root/'other-ca.pem')})
+    expect_tls_denial({**tls(root,'writer'),'bootstrap.servers':'localhost:19501'})
+    verify(root,1)
+    (root/'leader').write_text(str(leader),encoding='ascii')
+    print(leader)
+
+
+def main():
+    if os.getenv('GITHUB_ACTIONS')!='true' or os.getenv('RUNNER_ENVIRONMENT')!='github-hosted':
+        raise RuntimeError('Disposable hosted CI required')
+    from confluent_kafka.admin import AdminClient
+    phase,root=sys.argv[1:3]
+    root=Path(root)
+    admin=AdminClient(tls(root,'admin'))
+    if phase=='prepare':
+        prepare(root,admin)
+        return
+    leader=int(sys.argv[3])
+    if leader not in (1,2,3) or (root/'leader').read_text(encoding='ascii')!=str(leader):
+        raise RuntimeError('Unexpected secure leader')
+    if phase=='failover':
+        wait_partition(admin,lambda p:p.leader in ({1,2,3}-{leader}) and set(p.isrs)==({1,2,3}-{leader}))
+        verify(root,1)
+        send(root,1)
+        verify(root,2)
+        (root/'failover-passed').touch(exist_ok=False)
+    elif phase=='recovered':
+        if not (root/'failover-passed').is_file():
+            raise RuntimeError('Missing secure failover evidence')
+        wait_partition(admin,lambda p:set(p.isrs)=={1,2,3})
+        send(root,2)
+        verify(root,3)
+        denied_write(root,'writer',OTHER)
+        denied_write(root,'reader',TOPIC)
+        verify(root,3)
+        with Path('/tmp/dmo-kafka-secure-evidence.json').open('x',encoding='utf-8') as stream:
+            json.dump({'status':'passed','brokers':3,'replication_factor':3,'min_in_sync_replicas':2,
+                       'client_mtls':True,'missing_client_certificate_denied':True,'untrusted_ca_denied':True,
+                       'wrong_hostname_denied':True,'foreign_topic_write_denied':True,'reader_write_denied':True,
+                       'ingress_client_denial_propagated':True,'leader_loss_recovered':True,
+                       'replica_rejoined':True,'ordered_records_verified':3,'inter_broker_tls_qualified':False,
+                       'cross_host_qualified':False,'production_approved':False},stream,indent=2)
+    else:
+        raise ValueError('Unknown phase')
+
+
+if __name__=='__main__':
+    main()
