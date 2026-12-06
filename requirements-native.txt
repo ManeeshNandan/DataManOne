@@ -1,4 +1,0 @@
--r requirements-agent.txt
-oracledb>=2,<4
-pyodbc>=5,<6
-redis>=5,<7

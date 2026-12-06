@@ -1,9 +1,0 @@
-# RC16 — Reliability qualification
-
-RC15 passed all three GitHub Actions workflows (47543256927, 47543256967 and 47543257168). The native Ubuntu lab verified TLS, the offline installer, systemd services, actual pgAudit SELECT ingestion, alerting, heartbeats, replay deduplication, 400 concurrent events and signed restoration into a distinct PostgreSQL cluster. These are disposable lab results, not production certification.
-
-RC16 adds a bounded outage and paced-load rehearsal to that same lab. It stops Gunicorn, checks HTTPS returns an upstream failure, runs the real file collector and verifies 250 events remain queued on disk. It restarts Gunicorn and runs the collector as a new process against the same spool, requires zero pending records, then drives 4,000 new events in 40 batches using four concurrent clients and replays the last 400. The paced rounds include 36 seconds of deliberate delay. The database check requires every expected object identifier exactly once. The existing signed backup/restore runs afterward. The evidence reports batch latency separately from paced wall time. This is not a sustained capacity test or a production SLA.
-
-The HTTPS collector now decodes acknowledgements using bounded strict JSON, rejecting duplicate fields, non-finite numbers and invalid Unicode before any queued record can be deleted. A malformed or incomplete acknowledgement leaves the batch queued for retry. Four new regression tests exercise this contract and durable spool reopening. No new migration; preserve the database, configuration, keys and spool when upgrading.
-
-Check all current CI results before deployment. Long-duration representative load, failover/fencing, upgrade/rollback, optional database engines and integrations, trusted publisher signing, independent VAPT and operator approval remain outstanding. No production approval is asserted.

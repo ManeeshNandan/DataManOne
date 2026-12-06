@@ -1,1 +1,0 @@
-{"timestamp":"2026-12-05 12:00:00 UTC","user":"demo_reader","dbname":"demo","remote_host":"192.0.2.2","application_name":"sample","session_id":"demo-1","message":"AUDIT: SESSION,1,1,READ,SELECT,TABLE,public.demo,SELECT * FROM demo,<not logged>,15000"}

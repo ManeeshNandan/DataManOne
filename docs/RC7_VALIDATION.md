@@ -1,5 +1,0 @@
-# RC7 validation
-
-204 standalone tests passed (186 previous, 18 RC7), in both the normal suite and the isolated release validator. New tests use real Ed25519 signing and local filesystem artifacts with simulated PostgreSQL client methods; no actual pg_dump, pg_restore, createdb, psql or live cluster was used. See RC7_TEST_RESULTS.txt and RC7_GATE_RESULTS.json. The tests cover source identity and role changes, content/signature tampering, separate cluster enforcement, lab database naming, failed creation preventing restore, restore evidence, topology status, TLS options and environment isolation.
-
-Django is not installed in the build environment and PostgreSQL CLI tools are absent. The release validator blocked at Django import; migrations and all subsequent Django gates were not executed. RC6 migration 0009 is still unverified. No live backup/restore, database failover, systemd timer, physical recovery/PITR, external services, performance or independent VAPT tests were executed. No trusted publisher signature is supplied. This is not approved for production.

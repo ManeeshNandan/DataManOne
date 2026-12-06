@@ -1,5 +1,0 @@
--r requirements-agent.txt
-boto3>=1.35,<2
-azure-identity>=1.19,<2
-azure-monitor-query>=2,<3
-google-cloud-logging>=3.11,<4

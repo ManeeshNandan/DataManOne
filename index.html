@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080f1e">
+<meta name="description" content="DataManOne is an open-source, self-hosted database activity monitoring and security governance platform.">
+<title>DataManOne | Database security. In your control.</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav wrap">
+<a class="brand" href="./" aria-label="DataManOne home"><img src="favicon.svg" width="40" height="40" alt=""><span>DataMan<span class="accent">One</span></span></a>
+<nav aria-label="Main navigation"><a href="#features">Features</a><a href="#databases">Databases</a><a href="#architecture">Architecture</a><a href="#start">Get started</a></nav>
+<a class="btn outline small" href="https://github.com/ManeeshNandan/DataManOne">GitHub ↗</a>
+</header>
+<main id="main">
+<section class="hero wrap">
+<div class="hero-copy">
+<div class="eyebrow"><span class="dot"></span> OPEN SOURCE · SELF HOSTED · GPL-3.0</div>
+<h1>Database security.<br><span class="gradient">In your control.</span></h1>
+<p class="intro">Understand database activity, detect suspicious behavior and govern access with a single, self-hosted monitoring platform.</p>
+<div class="actions"><a class="btn primary" href="#start">Get started <span aria-hidden="true">→</span></a><a class="btn outline" href="https://github.com/ManeeshNandan/DataManOne">Explore source code ↗</a></div>
+<div class="trust"><span>✓ No feature paywalls</span><span>✓ No mandatory cloud</span><span>✓ Your infrastructure</span></div>
+</div>
+<div class="visual" aria-label="Illustrative dashboard design, not a live product screenshot">
+<div class="window"><div class="lights"><i></i><i></i><i></i></div><span>SECURITY OVERVIEW</span><span class="live"><i></i> DEMO</span></div>
+<div class="panel-body"><div class="side"><div class="side-brand"><img src="favicon.svg" width="25" height="25" alt=""></div><span class="side-active">◈</span><span>▤</span><span>◉</span><span>⚙</span></div>
+<div class="dash"><div class="dash-head"><div><small>WORKSPACE / OVERVIEW</small><h2>Activity monitor</h2></div><div class="period">Last 24h</div></div>
+<div class="metrics"><div><small>Audit events</small><strong>24,806</strong><em>↗ 12.4%</em></div><div><small>Active collectors</small><strong>08<span>/08</span></strong><em>Healthy</em></div><div><small>Policy alerts</small><strong>03</strong><em class="amber">Review required</em></div></div>
+<div class="graph"><div class="graph-top"><b>Database activity</b><small>Illustrative events</small></div>
+<svg viewBox="0 0 430 145" role="img" aria-label="Illustrative activity trend with peaks" preserveAspectRatio="none"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#38d7c3" stop-opacity=".35"/><stop offset="100%" stop-color="#38d7c3" stop-opacity="0"/></linearGradient></defs><path d="M0 20H430M0 55H430M0 90H430M0 125H430" stroke="#20304a" stroke-dasharray="3 4" fill="none"/><path d="M0 111L25 102L48 112L73 85L97 95L122 65L147 80L172 74L198 101L224 58L251 74L277 42L302 66L328 30L354 55L380 18L405 37L430 23V145H0Z" fill="url(#fill)"/><path d="M0 111L25 102L48 112L73 85L97 95L122 65L147 80L172 74L198 101L224 58L251 74L277 42L302 66L328 30L354 55L380 18L405 37L430 23" stroke="#51e1d1" stroke-width="2.5" fill="none" vector-effect="non-scaling-stroke"/></svg><div class="ticks"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div></div>
+<div class="events"><div class="graph-top"><b>Recent security signals</b><small>Sample data</small></div><div><i class="signal warn"></i><span>Failed authentication burst</span><small>Review</small></div><div><i class="signal"></i><span>Collector heartbeat received</span><small>Normal</small></div><div><i class="signal blue"></i><span>Sensitive object access</span><small>Monitor</small></div></div>
+</div></div><div class="demo-note">Conceptual visualization · Synthetic example metrics</div></div>
+</section>
+<section class="strip"><div class="wrap strip-inner"><div><b>01</b><span>Unified security workspace</span></div><div><b>08</b><span>Documented database profiles</span></div><div><b>100%</b><span>Open-source edition</span></div></div></section>
+<section id="features" class="section wrap"><div class="section-head"><span class="kicker">CAPABILITIES</span><h2>Visibility from source to signal.</h2><p>Tools for database administrators, security teams and platform engineers.</p></div>
+<div class="cards">
+<article><span class="feature-icon">◎</span><h3>Activity monitoring</h3><p>Collect PostgreSQL pgAudit metadata, investigate events and identify unusual database activity.</p></article>
+<article><span class="feature-icon">◇</span><h3>Security governance</h3><p>Organization-scoped access, role-based permissions, local MFA and policy-driven alerts.</p></article>
+<article><span class="feature-icon">↻</span><h3>Reliable collection</h3><p>Scoped collector enrollment, health monitoring, local buffering and replay deduplication.</p></article>
+<article><span class="feature-icon">▣</span><h3>Restricted query gateway</h3><p>Approved PostgreSQL query catalogs, typed parameters, mTLS identities and role-based masking.</p></article>
+<article><span class="feature-icon">▤</span><h3>Evidence &amp; recovery</h3><p>Retention, legal hold, signed archive contracts and documented backup and recovery tooling.</p></article>
+<article><span class="feature-icon">⌁</span><h3>Integration profiles</h3><p>Documented Kafka ingestion, notification delivery and metadata-based assessment capabilities.</p></article>
+</div></section>
+<section id="databases" class="section wrap"><div class="section-head"><span class="kicker">DATABASE PROFILES</span><h2>Connect your database estate.</h2><p>Eight documented monitoring and diagnostic profiles, with a native PostgreSQL reference deployment.</p></div>
+<div class="engines">
+<article><span class="db pg">PG</span><div><h3>PostgreSQL</h3><p>Native pgAudit &amp; restricted gateway</p></div></article>
+<article><span class="db maria">MA</span><div><h3>MariaDB</h3><p>Native audit-file collection</p></div></article>
+<article><span class="db mysql">MY</span><div><h3>MySQL</h3><p>Community general-log diagnostics</p></div></article>
+<article><span class="db sql">MS</span><div><h3>SQL Server</h3><p>Audit export projection</p></div></article>
+<article><span class="db oracle">OR</span><div><h3>Oracle</h3><p>Unified audit export projection</p></div></article>
+<article><span class="db click">CH</span><div><h3>ClickHouse</h3><p>Query-log projection</p></div></article>
+<article><span class="db mongo">MO</span><div><h3>MongoDB</h3><p>Community profiler diagnostics</p></div></article>
+<article><span class="db redis">RE</span><div><h3>Redis</h3><p>TLS-protected ACL observations</p></div></article>
+</div><p class="fine">Profiles have different coverage and qualification limits. DataManOne is not a universal transparent database firewall. <a href="https://github.com/ManeeshNandan/DataManOne/blob/main/docs/FEATURE_STATUS.md">Read the feature matrix →</a></p></section>
+<section id="architecture" class="section wrap"><div class="architecture"><div><span class="kicker">YOUR DATA. YOUR INFRASTRUCTURE.</span><h2>Built for self-hosting.</h2><p>Deploy the reference profile with Ubuntu, Python, Django, PostgreSQL, Gunicorn and Nginx. Keep audit metadata and access control under your own operational policies.</p><a class="inline-link" href="https://github.com/ManeeshNandan/DataManOne/blob/main/docs/V1_RELEASE.md">Read the deployment guide →</a></div><div class="pipeline"><div><span>01</span><b>Authorized audit sources</b><small>Database metadata</small></div><i>↓</i><div><span>02</span><b>Collectors &amp; secure ingestion</b><small>HTTPS · local spool · optional Kafka</small></div><i>↓</i><div><span>03</span><b>DataManOne</b><small>PostgreSQL · policies · web portal</small></div></div></div></section>
+<section id="start" class="section wrap"><div class="start"><div><span class="kicker">GET STARTED</span><h2>Take the first step toward better visibility.</h2><p>Evaluate with synthetic demo data locally. For production, review the security and deployment guides, validate the environment and obtain site-specific approval.</p><div class="actions"><a class="btn primary" href="https://github.com/ManeeshNandan/DataManOne#readme">Installation guide →</a><a class="btn outline" href="https://github.com/ManeeshNandan/DataManOne/archive/refs/heads/main.zip">Download source</a></div></div><div class="terminal"><div><span>● ● ●</span> <small>terminal / local evaluation</small></div><pre><code><span>$</span> git clone https://github.com/\
+    ManeeshNandan/DataManOne.git
+<span>$</span> cd DataManOne
+<span>$</span> python -m venv .venv
+<span>$</span> source .venv/bin/activate
+<span>$</span> pip install -r requirements.txt</code></pre><p>Continue with the complete installation guide.</p></div></div></section>
+</main>
+<footer class="wrap footer"><div><a class="brand" href="./"><img src="favicon.svg" width="32" height="32" alt=""><span>DataMan<span class="accent">One</span></span></a><p>Open-source database activity monitoring.</p></div><div class="footer-links"><a href="https://github.com/ManeeshNandan/DataManOne">GitHub</a><a href="https://github.com/ManeeshNandan/DataManOne/issues">Issues</a><a href="https://github.com/ManeeshNandan/DataManOne/blob/main/SECURITY.md">Security</a><a href="https://github.com/ManeeshNandan/DataManOne/blob/main/LICENSE">GPL-3.0-only</a></div></footer>
+</body>
+</html>

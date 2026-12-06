@@ -1,7 +1,0 @@
-# Store actual settings as /etc/datamanone/backup.env; mode 0600, root controlled.
-PGSERVICE=dmo_source
-DMO_SOURCE_CLUSTER=REPLACE_WITH_VERIFIED_CLUSTER_ID
-DMO_RECOVERY_SERVICE_FILE=/etc/datamanone/backup/pg_service.conf
-DMO_RECOVERY_PASS_FILE=/etc/datamanone/backup/pgpass
-DMO_BACKUP_DIR=/var/lib/datamanone-backups
-DMO_BACKUP_SIGN_KEY=/etc/datamanone/backup/signing.key

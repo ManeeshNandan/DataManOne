@@ -1,3 +1,0 @@
-# RC2 validation
-
-124 standalone tests passed, including all 113 RC1 tests and 11 new tests. The release validator was executed: standalone passed; Django check failed with ModuleNotFoundError; subsequent Django gates were not run. pip could not find Django 5.2 from the configured package source. Two new Django integration tests are present but were not run. No live database, cloud, browser, HA, recovery, Windows SCM or independent VAPT performed. No trusted publisher signature. The release environment allowlist reduces accidental credential inheritance but does not provide operating system or network isolation. No performance improvement claimed. See RC2_GATE_RESULTS.json and RC2_TEST_RESULTS.txt.

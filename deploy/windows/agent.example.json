@@ -1,9 +1,0 @@
-{
-  "server": "https://security.example.org",
-  "logs": "C:\\PostgreSQL\\logs\\*.json",
-  "format": "pg-json",
-  "spool": "C:\\ProgramData\\DataManOne\\spool.sqlite3",
-  "ca": "C:\\ProgramData\\DataManOne\\server-ca.pem",
-  "interval": 10,
-  "env": {"DMO_AGENT_TOKEN": "REPLACE_WITH_ENROLLED_AGENT_TOKEN"}
-}

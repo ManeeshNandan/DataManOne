@@ -1,7 +1,0 @@
-# RC15 — Native PostgreSQL connectivity qualification
-
-RC14 test and security workflows passed (47542801167 and 47542801194). Native workflow 47542801128 failed at preparation: configuration validation passed, then the PostgreSQL runtime check failed. The previous journal did not establish the underlying libpq or SQL error.
-
-RC15 stages the service account with a root-owned application directory as its home, outside the systemd protected home directories. Generated service units set HOME explicitly. ProtectHome and verified TLS remain enabled. Verified TLS connections also set gssencmode=disable so GSS encryption cannot take precedence over TLS; this profile requires TLS, not GSS encryption. Use a separately reviewed configuration for other authentication profiles.
-
-The disposable CI lab now uses an explicit CA and a signed server leaf certificate with IP SAN, verifies its chain, and checks the actual application role using psql and verify-full before staging. Native runtime exceptions report a fixed diagnostic category, never the raw driver message. These changes address plausible failure modes; the original cause is not proven until the new workflow runs. No database migration. For existing installations review the service user's home and regenerate units through the existing controlled upgrade procedure; do not rerun the fresh installer over existing paths. Independent VAPT, infrastructure qualification and production approval remain pending.

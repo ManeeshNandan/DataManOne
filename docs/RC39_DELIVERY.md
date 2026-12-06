@@ -1,7 +1,0 @@
-# RC39 — Outbound delivery interruption and acknowledgement
-
-RC38 application and release checks passed before staging; native qualification was pending. Outbox draining now requires an outermost autocommit boundary, validates the worker batch limit and saturates retry counters. Each attempt is committed independently; a worker interruption before the database commit leaves the delivery pending. PostgreSQL SKIP LOCKED lets another worker service an unlocked delivery. SQLite is a development-only single-worker profile.
-
-Outbound Kafka explicitly requests all in-sync replica acknowledgements, verified TLS and hostname checks. An empty flush queue is not sufficient: one successful callback with the expected topic and valid partition/offset is required. Regression tests mock broker acknowledgements and verify interruption, retry saturation and two-worker PostgreSQL row-lock behavior. Existing delivery IDs remain stable across retries.
-
-This remains at-least-once delivery: a remote success followed by local rollback can produce duplicates. Syslog TLS transport success does not prove durable receiver storage. External consumer deduplication and operational monitoring remain necessary. Multi-broker TLS, ACL, failover and cross-host load have not been qualified by these tests. No migration or new mandatory dependency. Independent VAPT, trusted publisher signing and site acceptance remain outstanding.

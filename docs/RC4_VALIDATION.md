@@ -1,5 +1,0 @@
-# RC4 validation
-
-RC3 baseline: 132 standalone tests passed before additional changes. RC4: 148/148 standalone tests passed, including 16 new tests and an expanded existing mutual-TLS socket test. The TLS socket communicates with a mocked PostgreSQL executor; no real database driver was used. Tests include mixed binary/text binding, binary scalar widths, NULL handling, binary text result description, catalog scope changes, invalid masks, default redaction, duplicate JSON keys and bounded protocol responses.
-
-The release validation runner was executed; standalone passed and Django import was blocked. Django system check, migration drift, migration execution, Django integration tests and static file collection were not run. See RC4_GATE_RESULTS.json and RC4_TEST_RESULTS.txt. Django and Psycopg are absent in the build environment. No live PostgreSQL/MySQL, cloud, LLM, browser, HA, backup restore, Windows service, revoked-client TLS handshake, load or independent VAPT performed. No trusted publisher signature supplied. No production approval or performance improvement claimed.

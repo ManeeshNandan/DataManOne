@@ -1,3 +1,0 @@
--r requirements-native.txt
-PyMySQL>=1.1,<2
-cassandra-driver>=3.29,<4

@@ -1,7 +1,0 @@
-# RC14 — Native deployment stabilization
-
-RC13 GitHub Actions runs 47542062536 and 47542062464 passed. Native lab run 47542062475 staged the offline application and passed nginx syntax checks, but `datamanone-prepare.service` failed. Its journal was not captured; the underlying cause is not established.
-
-RC14 adds explicit read-only PostgreSQL runtime checks before migrations: writable primary, actual TLS session, non-superuser application role, and a static directory write probe under the service user. The default TLS verification, local MFA and restricted systemd settings are retained. The disposable native lab now captures a bounded service journal on failure, masks generated secrets, and writes a failure-phase JSON report even when the installation does not complete. Do not publish real production journals or environment files.
-
-On a trusted staging host inspect `sudo systemctl status datamanone-prepare.service` and `sudo journalctl -u datamanone-prepare.service -n 80 --no-pager` privately after failure. The preparation unit runs configuration validation, live runtime validation, Django checks, migration drift check, migration and static collection in order. Stop on the first failure; do not bypass TLS or sandboxing to get a green result. No new migration. The native lab must pass before this gate is marked complete. Independent VAPT, sustained load, optional integrations, HA and operator approval remain pending.
