@@ -453,8 +453,8 @@
       "sha256": "8460dabdeed2207a7f9dafbd894d6a1d8208060599bfb178ff97ff2ebb3e4ae2"
     },
     "dam/test_governance.py": {
-      "bytes": 5221,
-      "sha256": "2cfa0e459b8eb8bf25a58695560ab3c89a927e8bde3afa5e24083bec12b9e2b4"
+      "bytes": 5223,
+      "sha256": "3f9724ebaf4aa6f9f9981899dd38167e2e521b7f43d4ea5189116db269b06cfa"
     },
     "dam/tests.py": {
       "bytes": 36335,
@@ -809,8 +809,8 @@
       "sha256": "d83d2478997c763971db925b5cada913c54337d99eade14253a88b053984e5d6"
     },
     "docs/RC35_IDENTITY.md": {
-      "bytes": 1195,
-      "sha256": "5a66753318c548f6a8a8a42186531292118965aaf6a1db2beda1d7f509829b24"
+      "bytes": 1530,
+      "sha256": "48609f54202889c0de1e28aa532fa761b8ec60ba0a1ec290e4953154e29e92fb"
     },
     "docs/RC3_FEATURE_STATUS.md": {
       "bytes": 1670,

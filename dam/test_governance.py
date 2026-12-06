@@ -40,7 +40,7 @@ class DirectoryTransportTests(TestCase):
         conv.escape_filter_chars = lambda value: value
         modules = {'ldap3': ldap, 'ldap3.utils': utils, 'ldap3.utils.conv': conv}
         env = {'DMO_LDAP_HOST': 'directory.example.test', 'DMO_LDAP_BIND_DN': 'cn=service',
-               'DMO_LDAP_BIND_PASSWORD': 'fixture-only', 'DMO_LDAP_BASE': 'dc=example,dc=test'}
+               'DMO_LDAP_BIND_PASSWORD': uuid.uuid4().hex, 'DMO_LDAP_BASE': 'dc=example,dc=test'}
         user = get_user_model().objects.create_user(username='directory-user')
         search = MagicMock()
         search.entries = [MagicMock(entry_dn='cn=user,dc=example,dc=test')]
