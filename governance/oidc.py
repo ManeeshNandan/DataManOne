@@ -1,15 +1,18 @@
 """Direct OIDC authorization code + PKCE. Configured HTTPS endpoints and pinned signing key.
 No auto-provisioning; issuer/subject mapping and required MFA ACR are explicit.
 """
-import base64,hashlib,json,os,secrets,time,hmac
-from pathlib import Path
+import base64,hashlib,os,time,hmac
 from urllib.parse import urlencode,urlsplit
-from urllib.request import Request,build_opener,HTTPSHandler
+from urllib.request import Request,build_opener,HTTPSHandler,ProxyHandler
 import ssl
 from enterprise.sinks import NoRedirect
+from engine.strict_json import decode
 
 def https_url(url):
+    if not isinstance(url,str) or not url or any(ord(c)<=32 or ord(c)>=127 for c in url) or '\\' in url:
+        raise ValueError('Fixed HTTPS URL required')
     u=urlsplit(url)
+    if u.port is not None and not 1<=u.port<=65535:raise ValueError('Invalid HTTPS port')
     if u.scheme!='https' or not u.hostname or u.username or u.password or u.fragment or u.query:raise ValueError('Fixed HTTPS URL required')
     return url
 
@@ -32,6 +35,15 @@ def exchange(code,verifier):
     auth=base64.b64encode((quote_plus(client)+':'+quote_plus(secret)).encode()).decode()
     data=urlencode({'grant_type':'authorization_code','code':code,'redirect_uri':https_url(os.environ['DMO_OIDC_REDIRECT_URI']),'code_verifier':verifier}).encode()
     req=Request(url,data=data,headers={'Authorization':'Basic '+auth,'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'},method='POST')
-    with build_opener(HTTPSHandler(context=ssl.create_default_context(cafile=os.getenv('DMO_OIDC_CA') or None)),NoRedirect()).open(req,timeout=10) as r:body=r.read(262145)
-    if len(body)>262144:raise ValueError('Token response too large')
-    return json.loads(body)['id_token']
+    with build_opener(ProxyHandler({}),HTTPSHandler(context=ssl.create_default_context(cafile=os.getenv('DMO_OIDC_CA') or None)),NoRedirect()).open(req,timeout=10) as r:body=r.read(262145)
+    return token_response(body)
+
+
+def token_response(body):
+    value=decode(body,max_bytes=262144,max_depth=8,max_nodes=2048)
+    if not isinstance(value,dict) or 'error' in value:
+        raise ValueError('Invalid OIDC token response')
+    token=value.get('id_token')
+    if not isinstance(token,str) or not 1<=len(token)<=65536 or any(ord(c)<=32 or ord(c)>=127 for c in token):
+        raise ValueError('Invalid OIDC identity token')
+    return token

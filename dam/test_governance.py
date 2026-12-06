@@ -23,3 +23,39 @@ class GovernanceIntegration(TestCase):
     def test_honeytoken_and_revision(self):
         Honeytoken.objects.create(asset=self.asset,database='lab',object_name='public.decoy');event={'source_id':str(uuid.uuid4()),'occurred_at':timezone.now().isoformat(),'operation':'SELECT','database':'lab','object_name':'public.decoy'};ingest(self.agent,[event]);self.assertTrue(Alert.objects.filter(rule_key='governance:honeytoken').exists());self.assertEqual(Event.objects.get().risk,100)
         p=Policy.objects.create(organisation=self.org,name='Review',operation='SELECT');self.assertEqual(revision(p,self.admin).configuration['operation'],'SELECT')
+
+class DirectoryTransportTests(TestCase):
+    def test_referrals_rejected_and_both_binds_disable_referrals(self):
+        import sys
+        from types import ModuleType
+        from unittest.mock import MagicMock, patch
+        from governance.ldap_backend import DirectoryBackend
+        ldap = ModuleType('ldap3')
+        ldap.Server = MagicMock()
+        ldap.Tls = MagicMock()
+        ldap.Connection = MagicMock()
+        ldap.NONE = 'NONE'
+        utils = ModuleType('ldap3.utils')
+        conv = ModuleType('ldap3.utils.conv')
+        conv.escape_filter_chars = lambda value: value
+        modules = {'ldap3': ldap, 'ldap3.utils': utils, 'ldap3.utils.conv': conv}
+        env = {'DMO_LDAP_HOST': 'directory.example.test', 'DMO_LDAP_BIND_DN': 'cn=service',
+               'DMO_LDAP_BIND_PASSWORD': 'fixture-only', 'DMO_LDAP_BASE': 'dc=example,dc=test'}
+        user = get_user_model().objects.create_user(username='directory-user')
+        search = MagicMock()
+        search.entries = [MagicMock(entry_dn='cn=user,dc=example,dc=test')]
+        search.search.return_value = True
+        search.result = {'result': 0}
+        search.response = [{'type': 'searchResEntry'}]
+        ldap.Connection.return_value.__enter__.return_value = search
+        with patch.dict(sys.modules, modules), patch.dict('os.environ', env, clear=True):
+            self.assertEqual(DirectoryBackend().authenticate(None, user.username, 'fixture'), user)
+            self.assertEqual(ldap.Connection.call_count, 2)
+            self.assertTrue(all(call.kwargs['auto_referrals'] is False for call in ldap.Connection.call_args_list))
+            for result, response in (({'result': 10}, []), ({'result': 0, 'referrals': ['ldaps://other']}, []),
+                                     ({'result': 0}, [{'type': 'searchResRef'}])):
+                ldap.Connection.reset_mock()
+                search.result, search.response = result, response
+                with self.assertRaises(PermissionDenied):
+                    DirectoryBackend().authenticate(None, user.username, 'fixture')
+                self.assertEqual(ldap.Connection.call_count, 1)
