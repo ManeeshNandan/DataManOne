@@ -28,7 +28,7 @@ issue() {
     printf '%b\n' "$extensions" > "$work/extensions"
     openssl x509 -req -in "$work/$identity.csr" -CA "$work/$ca.pem" -CAkey "$work/$ca.key" -CAcreateserial -days 2 -extfile "$work/extensions" -out "$work/$identity.pem" 2>/dev/null
 }
-for identity in admin writer reader; do
+for identity in admin writer reader writer-next; do
     issue "$identity" ca 'extendedKeyUsage=clientAuth'
 done
 secret=$(openssl rand -hex 24)

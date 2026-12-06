@@ -45,10 +45,10 @@ def event(index):
             'occurred_at':datetime.now(timezone.utc).isoformat(),'operation':'SELECT'}
 
 
-def send(root,index,topic=TOPIC):
+def send(root,index,topic=TOPIC,*,identity='writer'):
     os.environ.update(DMO_AGENT_INGRESS_TOPIC=topic,DMO_KAFKA_BROKERS=BOOTSTRAP,
-                      DMO_KAFKA_CA=str(root/'ca.pem'),DMO_KAFKA_CERT=str(root/'writer.pem'),
-                      DMO_KAFKA_KEY=str(root/'writer.key'),DMO_KAFKA_TOPIC='dmo.ci.outbound')
+                      DMO_KAFKA_CA=str(root/'ca.pem'),DMO_KAFKA_CERT=str(root/(identity+'.pem')),
+                      DMO_KAFKA_KEY=str(root/(identity+'.key')),DMO_KAFKA_TOPIC='dmo.ci.outbound')
     client=KafkaClient(None)
     if client.send('events',[event(index)])!={'accepted':1,'duplicates':0}:
         raise RuntimeError('Secure producer acknowledgement mismatch')
@@ -164,11 +164,11 @@ def acl_metadata_ready(root, port, identity, admin_factory, denial_code):
             and denied.error.code()==denial_code)
 
 
-def wait_acl_visibility(root, ports):
+def wait_acl_visibility(root, ports, identities=('writer','reader')):
     from confluent_kafka import KafkaError, KafkaException
     from confluent_kafka.admin import AdminClient
     deadline=time.monotonic()+90
-    pending={(port,identity) for port in ports for identity in ('writer','reader')}
+    pending={(port,identity) for port in ports for identity in identities}
     while pending and time.monotonic()<deadline:
         for port,identity in sorted(pending):
             try:
@@ -180,7 +180,7 @@ def wait_acl_visibility(root, ports):
             time.sleep(1)
     if pending:
         raise RuntimeError('Expected topic ACL metadata visibility not reached')
-    print('Allowed and denied topic metadata verified for both client roles',file=sys.stderr)
+    print('Allowed and denied topic metadata verified for expected client roles',file=sys.stderr)
 
 
 def denied_write(root,identity,topic):
@@ -192,6 +192,79 @@ def denied_write(root,identity,topic):
     p.produce(topic,value=json.dumps(event(99)),callback=lambda err,msg:errors.append(err))
     if p.flush(12)!=0 or len(errors)!=1 or errors[0] is None or errors[0].code()!=KafkaError.TOPIC_AUTHORIZATION_FAILED:
         raise RuntimeError('Expected explicit topic ACL rejection')
+
+
+def writer_permission(identity, *, remove=False):
+    from confluent_kafka.admin import (AclBinding,AclBindingFilter,ResourceType,
+        ResourcePatternType,AclOperation,AclPermissionType)
+    if identity not in ('writer','writer-next'):
+        raise ValueError('Unexpected writer identity')
+    binding=AclBindingFilter if remove else AclBinding
+    return binding(ResourceType.TOPIC,TOPIC,ResourcePatternType.LITERAL,
+                   'User:CN=dmo-'+identity,'*',AclOperation.WRITE,AclPermissionType.ALLOW)
+
+
+def retired_metadata_denied(root, port, admin_factory, denial_code):
+    config={**tls(root,'writer'),'bootstrap.servers':f'127.0.0.1:{port}'}
+    for topic in (TOPIC,OTHER):
+        row=admin_factory(config).list_topics(topic,timeout=3).topics.get(topic)
+        if row is None or row.error is None or row.error.code()!=denial_code:
+            return False
+    return True
+
+
+def wait_retirement(root, ports):
+    from confluent_kafka import KafkaError,KafkaException
+    from confluent_kafka.admin import AdminClient
+    deadline=time.monotonic()+90
+    pending=set(ports)
+    while pending and time.monotonic()<deadline:
+        for port in sorted(pending):
+            try:
+                if retired_metadata_denied(root,port,AdminClient,KafkaError.TOPIC_AUTHORIZATION_FAILED):
+                    pending.remove(port)
+            except KafkaException:
+                pass
+        if pending:
+            time.sleep(1)
+    if pending:
+        raise RuntimeError('Retired writer ACL still visible or denial unconfirmed')
+
+
+def rotate_writer(root,admin):
+    # The new certificate has a distinct principal, not merely a renewed
+    # serial with the old principal. Keep the old ACL until the new path works.
+    ports=(19501,19502,19503)
+    for port in ports:
+        handshake(root,port,identity='writer-next')
+    new=writer_permission('writer-next')
+    admin.create_acls([new])[new].result(30)
+    wait_acl_visibility(root,ports,('writer','writer-next','reader'))
+    send(root,3,identity='writer-next')
+    verify(root,4)
+    old=writer_permission('writer',remove=True)
+    deleted=admin.delete_acls([old])[old].result(30)
+    if deleted!=[writer_permission('writer')]:
+        raise RuntimeError('Unexpected retired ACL deletion result')
+    wait_retirement(root,ports)
+    wait_acl_visibility(root,ports,('writer-next','reader'))
+    # Old certificate still authenticates; explicit topic authorization
+    # failure, not loss of connectivity, establishes principal retirement.
+    for port in ports:
+        handshake(root,port,identity='writer')
+    denied_write(root,'writer',TOPIC)
+    try:
+        send(root,99,identity='writer')
+    except KafkaDeliveryError as exc:
+        from confluent_kafka import KafkaError
+        if exc.codes!=(KafkaError.TOPIC_AUTHORIZATION_FAILED,) or exc.unconfirmed!=1 or exc.pending!=0:
+            raise
+    else:
+        raise RuntimeError('Retired ingress principal unexpectedly published')
+    denied_write(root,'writer-next',OTHER)
+    denied_write(root,'reader',TOPIC)
+    send(root,4,identity='writer-next')
+    verify(root,5)
 
 
 def prepare(root,admin):
@@ -271,6 +344,7 @@ def main():
         denied_write(root,'writer',OTHER)
         denied_write(root,'reader',TOPIC)
         verify(root,3)
+        rotate_writer(root,admin)
         with Path('/tmp/dmo-kafka-secure-evidence.json').open('x',encoding='utf-8') as stream:
             json.dump({'status':'passed','brokers':3,'replication_factor':3,'min_in_sync_replicas':2,
                        'client_mtls':True,'tls_negative_checks_per_broker':3,'tls_brokers_checked':3,
@@ -279,11 +353,16 @@ def main():
                        'missing_client_certificate_denied':True,'untrusted_ca_denied':True,
                        'wrong_hostname_denied':True,'foreign_topic_write_denied':True,'reader_write_denied':True,
                        'ingress_client_denial_propagated':True,'leader_loss_recovered':True,
-                       'replica_rejoined':True,'ordered_records_verified':3,'inter_broker_tls_qualified':True,
+                       'replica_rejoined':True,'ordered_records_verified':5,'inter_broker_tls_qualified':True,
                        'controller_tls_qualified':True,'internal_endpoints_checked':6,
                        'internal_negative_checks_per_endpoint':4,'distinct_node_identities':True,
                        'foreign_client_ca_rejected':True,'internal_tls_during_failover':True,
                        'internal_tls_after_rejoin':True,
+                       'writer_principal_rotation':True,'replacement_write_before_retirement':True,
+                       'retired_principal_acl_removed':True,'retired_principal_denied_on_all_brokers':True,
+                       'retired_certificate_still_authenticates':True,'retired_ingress_write_denied':True,
+                       'replacement_write_after_retirement':True,'replacement_foreign_topic_denied':True,
+                       'certificate_revocation_qualified':False,'ca_rotation_qualified':False,
                        'cross_host_qualified':False,'production_approved':False},stream,indent=2)
     else:
         raise ValueError('Unknown phase')
