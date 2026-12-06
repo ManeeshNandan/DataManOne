@@ -3,7 +3,15 @@ from secrets import token_urlsafe
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
+from operations.preflight import check as production_config_errors, flag_errors
+_invalid_flags = flag_errors(os.environ)
+if _invalid_flags:
+    raise ImproperlyConfigured('; '.join(_invalid_flags))
 DEBUG = os.getenv('DMO_DEBUG', '0') == '1'
+if not DEBUG:
+    _config_errors = production_config_errors(os.environ)
+    if _config_errors:
+        raise ImproperlyConfigured('; '.join(_config_errors))
 SECRET_KEY = os.getenv('DMO_SECRET_KEY', '')
 if not SECRET_KEY:
     if not DEBUG:
