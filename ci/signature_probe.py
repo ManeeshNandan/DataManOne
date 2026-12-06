@@ -21,8 +21,15 @@ def exercise(root):
         private.chmod(0o600)
         public.write_bytes(key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo))
         wrong.write_bytes(Ed25519PrivateKey.generate().public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo))
-        release.sign(source, private)
-        release.verify(source, public)
+        fingerprint = release.publisher_fingerprint(key.public_key())
+        release.sign(source, private, expected_fingerprint=fingerprint)
+        release.verify(source, public, expected_fingerprint=fingerprint)
+        try:
+            release.verify(source, public, expected_fingerprint='0'*64)
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError('Wrong publisher fingerprint accepted')
         try:
             release.verify(source, wrong)
         except InvalidSignature:
@@ -37,7 +44,8 @@ def exercise(root):
         else:
             raise RuntimeError('Tampered source accepted')
     return {'status': 'passed', 'version': release.VERSION, 'manifest_sha256': release.digest(Path(root) / release.MANIFEST),
-            'ephemeral_signing_key': True, 'publisher_authenticated': False, 'production_approved': False}
+            'ephemeral_signing_key': True, 'publisher_fingerprint_pin_checked': True,
+            'wrong_fingerprint_rejected': True, 'publisher_authenticated': False, 'production_approved': False}
 
 
 if __name__ == '__main__':

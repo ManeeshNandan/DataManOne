@@ -78,19 +78,21 @@ def required_dependencies(root):
         return {'gate':'base_dependency_versions','status':'blocked','reason':'Could not evaluate base requirements'}
 
 
-def integrity_gate(root, public_key=None):
+def integrity_gate(root, public_key=None, *, expected_fingerprint=None):
     try:
-        release.verify(root, public_key)
+        release.verify(root, public_key, expected_fingerprint=expected_fingerprint)
     except Exception:
         return {'gate': 'publisher_signature' if public_key else 'source_integrity',
                 'status': 'failed', 'reason': 'Source or signature verification failed'}
     return {'gate': 'publisher_signature' if public_key else 'source_integrity', 'status': 'passed'}
 
 
-def evaluate(root, out, public_key=None, online=False, timeout=300):
+def evaluate(root, out, public_key=None, online=False, timeout=300, *, expected_fingerprint=None):
     root, out = Path(root).resolve(), Path(out).resolve()
     if out == root or root in out.parents:
         raise ValueError('Evidence directory must be outside the release tree')
+    if expected_fingerprint is not None and public_key is None:
+        raise ValueError('Publisher fingerprint requires an independent public key')
     if public_key is not None:
         public_key = Path(public_key).resolve(strict=True)
         if root in public_key.parents:
@@ -98,7 +100,7 @@ def evaluate(root, out, public_key=None, online=False, timeout=300):
     out.mkdir(mode=0o700, exist_ok=False)
     rows = [integrity_gate(root)]
     initial_digest = release.digest(root/release.MANIFEST) if rows[0]['status']=='passed' else None
-    rows.append(integrity_gate(root, public_key) if public_key else
+    rows.append(integrity_gate(root, public_key, expected_fingerprint=expected_fingerprint) if public_key else
                 {'gate': 'publisher_signature', 'status': 'blocked', 'reason': 'No independently trusted publisher key supplied'})
     if rows[0]['status'] == 'passed' and rows[1]['status'] != 'failed':
         env = validate_release.lab_environment(os.environ, out)
@@ -117,7 +119,7 @@ def evaluate(root, out, public_key=None, online=False, timeout=300):
         (out/'python-sbom.json').write_bytes(release.canonical(release.environment_sbom()))
     else:
         rows.append({'gate':'local_execution','status':'not_run','reason':'Integrity or supplied publisher signature failed'})
-    final = integrity_gate(root, public_key)
+    final = integrity_gate(root, public_key, expected_fingerprint=expected_fingerprint)
     unchanged = (initial_digest is not None and final['status']=='passed'
                  and release.digest(root/release.MANIFEST)==initial_digest)
     rows.append({'gate':'final_source_integrity','status':'passed' if unchanged else 'failed'})
@@ -126,6 +128,7 @@ def evaluate(root, out, public_key=None, online=False, timeout=300):
     rows.extend({'gate': name, 'status': 'not_run', 'reason': 'Requires authorised environment-specific evidence'} for name in EXTERNAL_GATES)
     report = {'version': release.VERSION, 'created_utc': datetime.now(timezone.utc).isoformat(),
               'manifest_sha256': initial_digest,
+              'publisher_fingerprint_pinned': expected_fingerprint is not None and local_summary['passed'],
               'local_gate_summary': local_summary,
               'local_gates_passed': local_passed, 'production_approved': False,
               'scope': 'Local evidence only; independent and environment-specific gates remain required',
@@ -138,12 +141,13 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--out', required=True)
     p.add_argument('--public-key', help='Independently trusted publisher Ed25519 public key')
+    p.add_argument('--publisher-sha256', help='Independently obtained lowercase SHA-256 of Ed25519 SPKI DER')
     p.add_argument('--online', action='store_true', help='Enable dependency advisory requests')
     p.add_argument('--timeout', type=int, default=300)
     args = p.parse_args()
     if not 10 <= args.timeout <= 1800:
         p.error('Timeout must be 10–1800 seconds')
-    report = evaluate(Path(__file__).resolve().parents[1], args.out, args.public_key, args.online, args.timeout)
+    report = evaluate(Path(__file__).resolve().parents[1], args.out, args.public_key, args.online, args.timeout, expected_fingerprint=args.publisher_sha256)
     print('Local evidence generated; production approval requires external evidence.')
     return 0 if report['local_gates_passed'] else 1
 
