@@ -239,8 +239,12 @@ phase=code-switch
 # Pinned previously published source; only disposable hosted CI may perform this switch.
 previous=/opt/dmo-ci-previous
 sudo mkdir -m 0755 "$previous"
-git archive 6e5f7bc196627f89980318415b92d57627bb8cd9 | sudo tar -xf - -C "$previous"
-python -m operations.upgrade_plan --previous "$previous" --candidate . > "$work/upgrade.json"
+git archive 2f589fc0763c561ecf2a2aaae5111573eaf5aca8 | sudo tar -xf - -C "$previous"
+if ! python -m operations.upgrade_plan --previous "$previous" --candidate . --reviewed-settings-transition > "$work/upgrade.json"; then
+    cat "$work/upgrade.json"
+    exit 1
+fi
+cat "$work/upgrade.json"
 event_digest() {
     sudo -u postgres psql -X -p "$1" -d "$2" -v ON_ERROR_STOP=1 -q -c 'COPY (SELECT row_to_json(t)::text FROM public.dam_event t ORDER BY id) TO STDOUT' | sha256sum | cut -d' ' -f1
 }
@@ -261,6 +265,7 @@ printf '[Service]\nWorkingDirectory=%s\n' "$previous" | sudo tee /etc/systemd/sy
 sudo systemctl daemon-reload
 start_service datamanone.service
 ready_version "$previous"
+# Same environment must pass the actual readiness probe in both versions.
 sudo systemctl stop datamanone.service
 sudo rm /etc/systemd/system/datamanone.service.d/ci-rollback.conf
 sudo systemctl daemon-reload
