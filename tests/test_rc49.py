@@ -29,6 +29,8 @@ class SecureKafkaContractTests(unittest.TestCase):
         for name in ('client_mtls','foreign_topic_write_denied','reader_write_denied','wrong_hostname_denied'):
             with self.assertRaises(ValueError):
                 fields(dict(expected,**{name:False}),expected)
-        for name in ('inter_broker_tls_qualified','cross_host_qualified'):
+        for name in ('inter_broker_tls_qualified','controller_tls_qualified','foreign_client_ca_rejected'):
             with self.assertRaises(ValueError):
-                fields(dict(expected,**{name:True}),expected)
+                fields(dict(expected,**{name:False}),expected)
+        with self.assertRaises(ValueError):
+            fields(dict(expected,cross_host_qualified=True),expected)

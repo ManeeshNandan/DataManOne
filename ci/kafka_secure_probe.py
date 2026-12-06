@@ -85,22 +85,27 @@ def handshake(root, port, identity='writer', ca='ca.pem', hostname='127.0.0.1'):
         context.load_cert_chain(str(root/(identity+'.pem')),str(root/(identity+'.key')))
     with socket.create_connection(('127.0.0.1',port),timeout=6) as raw:
         with context.wrap_socket(raw,server_hostname=hostname) as connection:
-            if not connection.getpeercert():
+            cert=connection.getpeercert()
+            if not cert:
                 raise RuntimeError('Missing verified server certificate')
+            return tuple(value for rdn in cert.get('subject',()) for key,value in rdn if key=='commonName')
 
 
-def expect_tls_denial(root,port,reason):
+def expect_tls_denial(root,port,reason,*,identity='writer',ca='ca.pem'):
+    baseline={'identity':identity,'ca':ca}
     if reason=='missing_client':
         options={'identity':None}
     elif reason=='wrong_ca':
         options={'ca':'other-ca.pem'}
     elif reason=='wrong_hostname':
         options={'hostname':'localhost'}
+    elif reason=='foreign_client':
+        options={'identity':'writer'}
     else:
         raise ValueError('Unknown TLS denial reason')
-    handshake(root,port)
+    handshake(root,port,**baseline)
     try:
-        handshake(root,port,**options)
+        handshake(root,port,**{**baseline,**options})
     except ssl.SSLCertVerificationError as exc:
         if reason=='wrong_ca' and exc.verify_code in (18,19,20,21):
             pass
@@ -109,13 +114,27 @@ def expect_tls_denial(root,port,reason):
         else:
             raise
     except ssl.SSLError as exc:
-        if reason!='missing_client' or exc.reason not in (
+        if reason not in ('missing_client','foreign_client') or exc.reason not in (
                 'SSLV3_ALERT_HANDSHAKE_FAILURE','TLSV13_ALERT_CERTIFICATE_REQUIRED',
-                'TLSV1_ALERT_ACCESS_DENIED','SSLV3_ALERT_BAD_CERTIFICATE'):
+                'TLSV1_ALERT_ACCESS_DENIED','SSLV3_ALERT_BAD_CERTIFICATE',
+                'TLSV1_ALERT_UNKNOWN_CA','SSLV3_ALERT_CERTIFICATE_UNKNOWN'):
             raise
     else:
         raise RuntimeError('Invalid TLS client unexpectedly authenticated')
-    handshake(root,port)
+    handshake(root,port,**baseline)
+
+
+def internal_tls_checks(root, nodes):
+    # Each node has two internal listeners. Authenticate using a *different*
+    # surviving node's certificate and confirm the peer's distinct identity.
+    for node in nodes:
+        identity='node'+str(next(peer for peer in nodes if peer!=node))
+        for port in (19300+node,19400+node):
+            if handshake(root,port,identity=identity,ca='internal-ca.pem')!=('dmo-node'+str(node),):
+                raise RuntimeError('Incorrect internal peer certificate identity')
+            for reason in ('missing_client','wrong_ca','wrong_hostname','foreign_client'):
+                expect_tls_denial(root,port,reason,identity=identity,ca='internal-ca.pem')
+    print('Verified internal broker/controller mTLS and trust separation',file=sys.stderr)
 
 
 def acl_rules():
@@ -209,7 +228,10 @@ def prepare(root,admin):
             raise
     else:
         raise RuntimeError('Ingress client accepted unauthorized topic')
+    internal_tls_checks(root,(1,2,3))
     for port in (19501,19502,19503):
+        if handshake(root,port)!=('dmo-external'+str(port-19500),):
+            raise RuntimeError('Incorrect external peer certificate identity')
         for reason in ('missing_client','wrong_ca','wrong_hostname'):
             expect_tls_denial(root,port,reason)
     verify(root,1)
@@ -233,6 +255,7 @@ def main():
     if phase=='failover':
         wait_partition(admin,lambda p:p.leader in ({1,2,3}-{leader}) and set(p.isrs)==({1,2,3}-{leader}))
         wait_acl_visibility(root,tuple(19500+i for i in (1,2,3) if i!=leader))
+        internal_tls_checks(root,tuple(i for i in (1,2,3) if i!=leader))
         verify(root,1)
         send(root,1)
         verify(root,2)
@@ -242,6 +265,7 @@ def main():
             raise RuntimeError('Missing secure failover evidence')
         wait_partition(admin,lambda p:set(p.isrs)=={1,2,3})
         wait_acl_visibility(root,(19501,19502,19503))
+        internal_tls_checks(root,(1,2,3))
         send(root,2)
         verify(root,3)
         denied_write(root,'writer',OTHER)
@@ -255,7 +279,11 @@ def main():
                        'missing_client_certificate_denied':True,'untrusted_ca_denied':True,
                        'wrong_hostname_denied':True,'foreign_topic_write_denied':True,'reader_write_denied':True,
                        'ingress_client_denial_propagated':True,'leader_loss_recovered':True,
-                       'replica_rejoined':True,'ordered_records_verified':3,'inter_broker_tls_qualified':False,
+                       'replica_rejoined':True,'ordered_records_verified':3,'inter_broker_tls_qualified':True,
+                       'controller_tls_qualified':True,'internal_endpoints_checked':6,
+                       'internal_negative_checks_per_endpoint':4,'distinct_node_identities':True,
+                       'foreign_client_ca_rejected':True,'internal_tls_during_failover':True,
+                       'internal_tls_after_rejoin':True,
                        'cross_host_qualified':False,'production_approved':False},stream,indent=2)
     else:
         raise ValueError('Unknown phase')
