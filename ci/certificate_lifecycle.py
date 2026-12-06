@@ -5,6 +5,8 @@ from pathlib import Path
 import ssl
 import sys
 
+from ci.tls_errors import peer_certificate_alert
+
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -97,7 +99,7 @@ def check_invalid_clients(root, ports, handshake):
                 # broker-side rejection of an invalid client certificate.
                 raise
             except ssl.SSLError as exc:
-                if exc.reason not in CERTIFICATE_ALERTS:
+                if not peer_certificate_alert(exc,CERTIFICATE_ALERTS):
                     raise
             else:
                 raise RuntimeError('Invalid same-principal certificate authenticated')

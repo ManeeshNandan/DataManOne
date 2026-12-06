@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import re
 import uuid
 
-VERSION = '1.0.0-rc.58'
+VERSION = '1.0.0-rc.59'
 MANIFEST = 'SOURCE_MANIFEST.json'
 SKIP_DIRS = {'.git', '.venv', 'venv', '__pycache__', '.pytest_cache', 'staticfiles', 'reports'}
 

@@ -33,8 +33,8 @@
       "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
     },
     "README.md": {
-      "bytes": 9828,
-      "sha256": "1b3efada1dc3f81ad65b730b450d0fd1ebe0042ac7d59fe1a96117ffe25f2f09"
+      "bytes": 9883,
+      "sha256": "c2c24b9b158e8464869a22546aaa0aadd86fd95954c849e15e528b88b9672375"
     },
     "SECURITY.md": {
       "bytes": 394,
@@ -193,8 +193,8 @@
       "sha256": "cfa9f30946964421f3a5279101dbeb0f3855ef9527eae9679a9333a3a3263846"
     },
     "ci/certificate_lifecycle.py": {
-      "bytes": 5625,
-      "sha256": "2cb6fd34a4fe1f23d5fbcf83d7f9a906f583c0fbba318fb580a9901d335eda09"
+      "bytes": 5689,
+      "sha256": "a0b0bf585e8f4ab5a3d5acfd85dbef1edcdd7fab7c882c5699705ab79dbe2971"
     },
     "ci/clickhouse_probe.py": {
       "bytes": 4254,
@@ -237,8 +237,8 @@
       "sha256": "436c9ce41d498fdd96f3f8ac3f250ebda07ac508aa9966f8d70b9634652cece9"
     },
     "ci/kafka_secure_probe.py": {
-      "bytes": 18813,
-      "sha256": "89fd50488eb6db6fea2dc7e256423b84e886362b6a4ca3777bb100e528c377c2"
+      "bytes": 18924,
+      "sha256": "a50a13bc594a898c87b0de9ae65d6e5f42b4e3f8890322cd78c8b84c1d62d1e2"
     },
     "ci/kafka_secure_qualification.sh": {
       "bytes": 5519,
@@ -327,6 +327,10 @@
     "ci/sqlserver_qualification.sh": {
       "bytes": 3316,
       "sha256": "ab7392f334508dbd957fa3978fc3bb73cd96e9371f0773dc4231d250a9dc2372"
+    },
+    "ci/tls_errors.py": {
+      "bytes": 724,
+      "sha256": "06e5965848c9208d8d37b38c4ade11a91c402223a2c99c640061960362a27d02"
     },
     "config/__init__.py": {
       "bytes": 0,
@@ -610,7 +614,7 @@
     },
     "deploy/helm/datamanone/Chart.yaml": {
       "bytes": 177,
-      "sha256": "e40f14e9abbb0f00a4da840a20ac68c4f40afd48755781e4e7ed6f880920f4f8"
+      "sha256": "c8f9f40ea14d7c2ccc7787e5fee02f86060c041abc53b9a20e366475a9fc19aa"
     },
     "deploy/helm/datamanone/templates/web.yaml": {
       "bytes": 1637,
@@ -618,7 +622,7 @@
     },
     "deploy/helm/datamanone/values.yaml": {
       "bytes": 103,
-      "sha256": "3c04c409cd5da7ae00da9217e8e3615407e73a837e9dabf26ecb1546bc4ee5cf"
+      "sha256": "9b74a924840ae5e2b8ded827be7c3dd71c1e10da0042fd49319925d7fbb5320e"
     },
     "deploy/install-local.sh": {
       "bytes": 381,
@@ -630,7 +634,7 @@
     },
     "deploy/kubernetes/web.yaml": {
       "bytes": 1748,
-      "sha256": "890eb95bc3cb44f1906a977809411aabb49f39a6d3e8319e884dcb87c074de62"
+      "sha256": "e05c991b4f9e5e5d801a0d1dec7e8b3e040faa9eaf5c74a6867162fb0c429a21"
     },
     "deploy/monitoring/alerts.example.yml": {
       "bytes": 976,
@@ -669,8 +673,8 @@
       "sha256": "f4d1fa5a697209f4387d5061ea8f4f1ff8a277774d33a2edc00d36d852cc338c"
     },
     "docs/FEATURE_STATUS.md": {
-      "bytes": 10329,
-      "sha256": "f23d58b8ec8b2707e1b31f177592550481c900e34b23927536e1910cb22802af"
+      "bytes": 10779,
+      "sha256": "c4b3286be64fa58af9e5f602e5cb6ba3464c97d77db916263cb00f7e8e4fdf3a"
     },
     "docs/POSTGRESQL.md": {
       "bytes": 2960,
@@ -971,6 +975,10 @@
     "docs/RC58_CERTIFICATE_TRUST.md": {
       "bytes": 1807,
       "sha256": "3aa155df6a55b918c1c2682a7ae4ed4effd5697b2baaf18fbdb533ffa7c651ee"
+    },
+    "docs/RC59_TLS_DIAGNOSTICS.md": {
+      "bytes": 1807,
+      "sha256": "769c1c9414262c80d5c6fa57fa7ede4c6be91285e78da9c44ca1aaa2f71d7899"
     },
     "docs/RC5_FEATURE_STATUS.md": {
       "bytes": 1449,
@@ -1470,7 +1478,7 @@
     },
     "operations/release.py": {
       "bytes": 6822,
-      "sha256": "1ba7b19f1165e52e6752640e3e9a4e4570cf3618d7d6304fdbde79908c61160f"
+      "sha256": "426e7e6eab42896ba0f1b23de29bfe8fdafc115cabe75ef207dbfd5d43d402e7"
     },
     "operations/report_files.py": {
       "bytes": 3637,
@@ -1840,6 +1848,10 @@
       "bytes": 2481,
       "sha256": "4819891af7c8b057220b897f7ec380f52cb3b36fbe2e74af2453a8458a221f00"
     },
+    "tests/test_rc59.py": {
+      "bytes": 2882,
+      "sha256": "64da20888a2437d50bd1bf5137d03117276c512e2af747825a079d25a4ac204f"
+    },
     "tests/test_rc6.py": {
       "bytes": 6336,
       "sha256": "88a6f87f22a6fe5b70dd2f07e3e445f5743112dffb85e40b9db7634a13a96492"
@@ -1907,5 +1919,5 @@
   },
   "format": 1,
   "product": "DataManOne",
-  "version": "1.0.0-rc.58"
+  "version": "1.0.0-rc.59"
 }

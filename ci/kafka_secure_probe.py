@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from agent.kafka_client import KafkaClient, KafkaDeliveryError
 from ci.certificate_lifecycle import check_invalid_clients
+from ci.tls_errors import peer_certificate_alert, local_verification_error
 
 BOOTSTRAP = '127.0.0.1:19501,127.0.0.1:19502,127.0.0.1:19503'
 TOPIC = 'dmo.ci.secure'
@@ -125,17 +126,17 @@ def expect_tls_denial(root,port,reason,*,identity='writer',ca='ca.pem'):
     try:
         handshake(root,port,**{**baseline,**options})
     except ssl.SSLCertVerificationError as exc:
-        if reason=='wrong_ca' and exc.verify_code in (18,19,20,21):
+        if reason=='wrong_ca' and local_verification_error(exc,(18,19,20,21)):
             pass
-        elif reason=='wrong_hostname' and exc.verify_code in (62,64):
+        elif reason=='wrong_hostname' and local_verification_error(exc,(62,64)):
             pass
         else:
             raise
     except ssl.SSLError as exc:
-        if reason not in ('missing_client','foreign_client') or exc.reason not in (
+        if reason not in ('missing_client','foreign_client') or not peer_certificate_alert(exc,(
                 'SSLV3_ALERT_HANDSHAKE_FAILURE','TLSV13_ALERT_CERTIFICATE_REQUIRED',
                 'TLSV1_ALERT_ACCESS_DENIED','SSLV3_ALERT_BAD_CERTIFICATE',
-                'TLSV1_ALERT_UNKNOWN_CA','SSLV3_ALERT_CERTIFICATE_UNKNOWN'):
+                'TLSV1_ALERT_UNKNOWN_CA','SSLV3_ALERT_CERTIFICATE_UNKNOWN')):
             raise
     else:
         raise RuntimeError('Invalid TLS client unexpectedly authenticated')
