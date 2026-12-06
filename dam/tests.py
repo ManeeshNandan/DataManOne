@@ -460,7 +460,10 @@ class CollectorLifecycleTests(TransactionTestCase):
         self.assertEqual(self.client.post(url,{'action':'suspend'}).status_code,302)
         self.agent.refresh_from_db();self.assertEqual(self.agent.token_hash,suspended_digest)
         response=self.client.post(url,{'action':'resume'})
-        self.assertEqual(response.status_code,200);self.assertEqual(response['Cache-Control'],'no-store')
+        self.assertEqual(response.status_code,200)
+        directives={part.strip().lower() for part in response['Cache-Control'].split(',')}
+        self.assertTrue({'private','no-store','max-age=0','must-revalidate'} <= directives)
+        self.assertFalse('public' in directives)
         new_material=response.context['token'];self.agent.refresh_from_db()
         self.assertTrue(self.agent.active);self.assertIsNone(self.agent.last_seen)
         self.assertEqual(self.heartbeat(self.token).status_code,401)
@@ -491,3 +494,16 @@ class CollectorLifecycleTests(TransactionTestCase):
         self.assertNotContains(self.client.get(url,{'state':'never_seen'}),'Fleet reader')
         self.assertContains(self.client.get(url,{'state':'recent'}),'Fleet reader')
         self.assertEqual(self.client.get(url,{'state':'invalid'}).status_code,403)
+
+    def test_lifecycle_rejects_missing_csrf_and_invalid_action(self):
+        from django.test import Client
+        from dam.models import AuditEntry
+        guarded=Client(enforce_csrf_checks=True)
+        guarded.force_login(self.user)
+        url=reverse('collector_lifecycle',args=[self.agent.public_id])
+        self.assertEqual(guarded.post(url,{'action':'suspend'}).status_code,403)
+        self.assertEqual(self.client.post(url,{'action':'invalid'}).status_code,403)
+        self.agent.refresh_from_db()
+        self.assertTrue(self.agent.active)
+        self.assertEqual(self.heartbeat(self.token).status_code,200)
+        self.assertFalse(AuditEntry.objects.filter(organisation=self.org,action='collector_suspended').exists())

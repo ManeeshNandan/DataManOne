@@ -457,8 +457,8 @@
       "sha256": "20645420f0aeeecc887ce138bbfc8271521eb71c779e482c953a8c1b38a9a11b"
     },
     "dam/tests.py": {
-      "bytes": 35419,
-      "sha256": "088aa8586f6cdc81b01bbd87322f43758a4936ed3b09970c04f5c6b5a1bb0ed3"
+      "bytes": 36335,
+      "sha256": "4dff3ae75dcdc674d8886d6a5751cfe87f103e0a4fea83c8139ab23544c0406d"
     },
     "dam/urls.py": {
       "bytes": 2764,
@@ -805,8 +805,8 @@
       "sha256": "85039e3b30cbd8c6d6ba52927419e653d6991bfb8d167d1a260d37d24778c714"
     },
     "docs/RC34_FLEET.md": {
-      "bytes": 2324,
-      "sha256": "84cdc2177c773b45fa6bde984b7fd423463b8277b0fa08c324f4ffe14876af88"
+      "bytes": 2952,
+      "sha256": "d83d2478997c763971db925b5cada913c54337d99eade14253a88b053984e5d6"
     },
     "docs/RC3_FEATURE_STATUS.md": {
       "bytes": 1670,
