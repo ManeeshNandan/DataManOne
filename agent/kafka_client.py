@@ -19,20 +19,28 @@ class KafkaClient:
         # Validate the complete batch before any broker side effects.
         items = event_batch(encode(body))
         records = [(item['source_id'], encode(item)) for item in items]
-        errors, seen = [], []
+        # Bind each callback to its own produce call. A repeated callback
+        # cannot stand in for a missing acknowledgement of another record.
+        receipts = [False] * len(records)
+        invalid = []
 
-        def ack(err, msg):
-            seen.append(True)
-            if err is not None:
-                errors.append(True)
+        def callback(index):
+            def ack(err, msg):
+                if receipts[index] or err is not None or msg is None:
+                    invalid.append(True)
+                elif msg.topic() != self.topic or msg.partition() < 0 or msg.offset() < 0:
+                    invalid.append(True)
+                else:
+                    receipts[index] = True
+            return ack
 
         try:
-            for key, value in records:
-                self.producer.produce(self.topic, key=str(key), value=value, callback=ack)
+            for index, (key, value) in enumerate(records):
+                self.producer.produce(self.topic, key=str(key), value=value, callback=callback(index))
         except Exception:
             # Some messages may already be queued; the durable spool retains all.
             self.producer.flush(20)
             raise
-        if self.producer.flush(20) or errors or len(seen) != len(records):
+        if self.producer.flush(20) or invalid or not all(receipts):
             raise RuntimeError('Broker delivery not confirmed')
         return {'accepted': len(records), 'duplicates': 0}

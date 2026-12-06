@@ -56,7 +56,27 @@ class KafkaContractTests(unittest.TestCase):
     def test_producer_acknowledgements(self):
         client = KafkaClient.__new__(KafkaClient); client.topic = 'lab.in'; client.producer = Mock()
         client.producer.flush.return_value = 0
-        client.producer.produce.side_effect = lambda *args, **kw: kw['callback'](None,None)
+        msg = Mock()
+        msg.topic.return_value = 'lab.in'
+        msg.partition.return_value = 0
+        msg.offset.return_value = 0
+        client.producer.produce.side_effect = lambda *args, **kw: kw['callback'](None,msg)
         self.assertEqual(client.send('events',[event()]), {'accepted':1,'duplicates':0})
-        client.producer.produce.side_effect = lambda *args, **kw: kw['callback']('failed',None)
+        for err, receipt in [('failed',None),(None,None)]:
+            client.producer.produce.side_effect = lambda *args, **kw: kw['callback'](err,receipt)
+            with self.assertRaises(RuntimeError): client.send('events',[event()])
+        msg.offset.return_value = -1
+        client.producer.produce.side_effect = lambda *args, **kw: kw['callback'](None,msg)
         with self.assertRaises(RuntimeError): client.send('events',[event()])
+        msg.offset.return_value = 0
+        msg.topic.return_value = 'wrong'
+        with self.assertRaises(RuntimeError): client.send('events',[event()])
+        msg.topic.return_value = 'lab.in'
+        callbacks = []
+        client.producer.produce.side_effect = lambda *args, **kw: callbacks.append(kw['callback'])
+        def duplicate_callback(_timeout):
+            callbacks[0](None,msg)
+            callbacks[0](None,msg)
+            return 0
+        client.producer.flush.side_effect = duplicate_callback
+        with self.assertRaises(RuntimeError): client.send('events',[event(),event()])
