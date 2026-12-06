@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 import sys
+import socket
+import ssl
 import time
 import uuid
 from datetime import datetime, timezone
@@ -73,20 +75,66 @@ def verify(root,count):
         c.close()
 
 
-def expect_tls_denial(config):
-    from confluent_kafka import KafkaException
-    from confluent_kafka.admin import AdminClient
+def handshake(root, port, identity='writer', ca='ca.pem', hostname='127.0.0.1'):
+    context=ssl.create_default_context(cafile=str(root/ca))
+    # TLS 1.2 makes missing-client-certificate failure observable during the
+    # handshake itself rather than on a subsequent TLS 1.3 application read.
+    # This applies only to the diagnostic probe, not the production client.
+    context.maximum_version=ssl.TLSVersion.TLSv1_2
+    if identity is not None:
+        context.load_cert_chain(str(root/(identity+'.pem')),str(root/(identity+'.key')))
+    with socket.create_connection(('127.0.0.1',port),timeout=6) as raw:
+        with context.wrap_socket(raw,server_hostname=hostname) as connection:
+            if not connection.getpeercert():
+                raise RuntimeError('Missing verified server certificate')
+
+
+def expect_tls_denial(root,port,reason):
+    if reason=='missing_client':
+        options={'identity':None}
+    elif reason=='wrong_ca':
+        options={'ca':'other-ca.pem'}
+    elif reason=='wrong_hostname':
+        options={'hostname':'localhost'}
+    else:
+        raise ValueError('Unknown TLS denial reason')
+    handshake(root,port)
     try:
-        metadata=AdminClient(config).list_topics(timeout=6)
-    except KafkaException:
-        return
-    if metadata.brokers:
-        raise RuntimeError('Untrusted client unexpectedly received broker metadata')
+        handshake(root,port,**options)
+    except ssl.SSLCertVerificationError as exc:
+        if reason=='wrong_ca' and exc.verify_code in (18,19,20,21):
+            pass
+        elif reason=='wrong_hostname' and exc.verify_code in (62,64):
+            pass
+        else:
+            raise
+    except ssl.SSLError as exc:
+        if reason!='missing_client' or exc.reason not in (
+                'SSLV3_ALERT_HANDSHAKE_FAILURE','TLSV13_ALERT_CERTIFICATE_REQUIRED',
+                'TLSV1_ALERT_ACCESS_DENIED','SSLV3_ALERT_BAD_CERTIFICATE'):
+            raise
+    else:
+        raise RuntimeError('Invalid TLS client unexpectedly authenticated')
+    handshake(root,port)
+
+
+def acl_rules():
+    from confluent_kafka.admin import AclBinding,ResourceType,ResourcePatternType,AclOperation,AclPermissionType
+    def acl(resource,name,identity,operation):
+        return AclBinding(resource,name,ResourcePatternType.LITERAL,
+                          'User:CN=dmo-'+identity,'*',operation,AclPermissionType.ALLOW)
+    # Kafka >= 2.8 permits non-transactional idempotence with topic WRITE
+    # (KIP-679). Do not grant cluster-wide privileges.
+    return [acl(ResourceType.TOPIC,TOPIC,'writer',AclOperation.WRITE),
+            acl(ResourceType.TOPIC,TOPIC,'reader',AclOperation.READ),
+            acl(ResourceType.GROUP,GROUP,'reader',AclOperation.READ)]
 
 
 def denied_write(root,identity,topic):
     from confluent_kafka import Producer,KafkaError
-    p=Producer({**tls(root,identity),'acks':'all','message.timeout.ms':10000})
+    # Use a non-idempotent negative control to isolate topic authorization.
+    # The actual ingress producer remains idempotent.
+    p=Producer({**tls(root,identity),'enable.idempotence':False,'acks':'all','message.timeout.ms':10000})
     errors=[]
     p.produce(topic,value=json.dumps(event(99)),callback=lambda err,msg:errors.append(err))
     if p.flush(12)!=0 or len(errors)!=1 or errors[0] is None or errors[0].code()!=KafkaError.TOPIC_AUTHORIZATION_FAILED:
@@ -94,7 +142,7 @@ def denied_write(root,identity,topic):
 
 
 def prepare(root,admin):
-    from confluent_kafka.admin import NewTopic,AclBinding,ResourceType,ResourcePatternType,AclOperation,AclPermissionType
+    from confluent_kafka.admin import NewTopic
     deadline=time.monotonic()+120
     while time.monotonic()<deadline:
         try:
@@ -109,13 +157,7 @@ def prepare(root,admin):
                config={'min.insync.replicas':'2','unclean.leader.election.enable':'false'})
                for name in (TOPIC,OTHER)],operation_timeout=30).values():
         future.result(45)
-    def acl(resource,name,identity,operation):
-        return AclBinding(resource,name,ResourcePatternType.LITERAL,'User:CN=dmo-'+identity,'*',operation,AclPermissionType.ALLOW)
-    rules=[acl(ResourceType.TOPIC,TOPIC,'writer',AclOperation.WRITE),
-           acl(ResourceType.CLUSTER,'kafka-cluster','writer',AclOperation.IDEMPOTENT_WRITE),
-           acl(ResourceType.TOPIC,TOPIC,'reader',AclOperation.READ),
-           acl(ResourceType.GROUP,GROUP,'reader',AclOperation.READ)]
-    for future in admin.create_acls(rules).values():
+    for future in admin.create_acls(acl_rules()).values():
         future.result(30)
     leader=wait_partition(admin,lambda p:set(p.isrs)=={1,2,3} and p.leader in (1,2,3)).leader
     # Positive controls bracket the negative checks. Explicit topic rejection,
@@ -130,9 +172,9 @@ def prepare(root,admin):
         pass
     else:
         raise RuntimeError('Ingress client accepted unauthorized topic')
-    expect_tls_denial(tls(root,None))
-    expect_tls_denial({**tls(root,'writer'),'ssl.ca.location':str(root/'other-ca.pem')})
-    expect_tls_denial({**tls(root,'writer'),'bootstrap.servers':'localhost:19501'})
+    for port in (19501,19502,19503):
+        for reason in ('missing_client','wrong_ca','wrong_hostname'):
+            expect_tls_denial(root,port,reason)
     verify(root,1)
     (root/'leader').write_text(str(leader),encoding='ascii')
     print(leader)
@@ -168,7 +210,8 @@ def main():
         verify(root,3)
         with Path('/tmp/dmo-kafka-secure-evidence.json').open('x',encoding='utf-8') as stream:
             json.dump({'status':'passed','brokers':3,'replication_factor':3,'min_in_sync_replicas':2,
-                       'client_mtls':True,'missing_client_certificate_denied':True,'untrusted_ca_denied':True,
+                       'client_mtls':True,'tls_negative_checks_per_broker':3,'tls_brokers_checked':3,
+                       'missing_client_certificate_denied':True,'untrusted_ca_denied':True,
                        'wrong_hostname_denied':True,'foreign_topic_write_denied':True,'reader_write_denied':True,
                        'ingress_client_denial_propagated':True,'leader_loss_recovered':True,
                        'replica_rejoined':True,'ordered_records_verified':3,'inter_broker_tls_qualified':False,

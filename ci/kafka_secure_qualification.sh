@@ -6,8 +6,16 @@ set -euo pipefail
 work=$(mktemp -d /tmp/dmo-kafka-secure.XXXXXXXX)
 containers=()
 cleanup() {
+    status=$?
+    if [[ $status != 0 ]]; then
+        for container in "${containers[@]}"; do
+            docker inspect --format 'broker state={{.State.Status}} exit={{.State.ExitCode}}' "$container" || true
+            docker logs --tail 60 "$container" 2>&1 || true
+        done
+    fi
     for container in "${containers[@]}"; do docker rm -f "$container" >/dev/null 2>&1 || true; done
     rm -rf -- "$work"
+    return "$status"
 }
 trap cleanup EXIT
 umask 077
