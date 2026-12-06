@@ -53,7 +53,7 @@ def validate(report, version, manifest_sha256, commit, lock_count):
         'reliability.unique_events': 12000, 'reliability.replayed_events': 400,
         'reliability.concurrent_clients': 4, 'reliability.outage_buffered_and_recovered': 250,
         'reliability.production_capacity_verified': False,
-        'upgrade.candidate': version, 'upgrade.previous': '1.0.0-rc.46',
+        'upgrade.candidate': version, 'upgrade.previous': '1.0.0-rc.61',
         'upgrade.changed_contract_files': [],
         'upgrade.reviewed_settings_transition': False,
         'burst_asset_integrity': True,

@@ -247,7 +247,7 @@ phase=code-switch
 # Pinned previously published source; only disposable hosted CI may perform this switch.
 previous=/opt/dmo-ci-previous
 sudo mkdir -m 0755 "$previous"
-git archive 3f160b0ec66d842f368911f9f7d7c4e197a478f5 | sudo tar -xf - -C "$previous"
+git archive d40a5607e94b6e3797aa96e3a78be2aff071083e | sudo tar -xf - -C "$previous"
 if ! python -m operations.upgrade_plan --previous "$previous" --candidate . > "$work/upgrade.json"; then
     cat "$work/upgrade.json"
     exit 1

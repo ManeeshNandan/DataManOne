@@ -29,7 +29,7 @@ def fixture():
         'burst_capacity': measure({'events':12675,'event_bytes':5000000,'database_bytes':9000000,'wal_position':10000000},
                                   {'events':16675,'event_bytes':6000000,'database_bytes':11000000,'wal_position':13000000},4000),
         'burst_asset_integrity': True,
-        'upgrade': {'candidate': VERSION, 'previous':'1.0.0-rc.46',
+        'upgrade': {'candidate': VERSION, 'previous':'1.0.0-rc.61',
                     'changed_contract_files':[], 'reviewed_settings_transition':False,
                     'same_schema_code_switch_candidate': True,
                     'rollback_and_reupgrade': 'passed', 'publisher_authenticated': False, 'production_approved': False},

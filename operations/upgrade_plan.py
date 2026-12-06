@@ -11,11 +11,11 @@ def verified_manifest(root):
     path = root / release.MANIFEST
     if path.is_symlink() or not path.is_file():
         raise ValueError('Invalid source manifest')
-    raw = path.read_bytes()
+    raw = release.manifest_bytes(root)
     manifest = json.loads(raw)
     if (set(manifest) != {'format', 'product', 'version', 'files'} or
             manifest['format'] != 1 or manifest['product'] != 'DataManOne' or
-            not re.fullmatch(r'1\.0\.0-rc\.[1-9][0-9]*', manifest['version'])):
+            not re.fullmatch(r'1\.0\.0(?:-rc\.[1-9][0-9]*)?', manifest['version'])):
         raise ValueError('Invalid release metadata')
     actual = {name: {'sha256': release.digest(file), 'bytes': file.stat().st_size}
               for name, file in release.source_files(root)}
