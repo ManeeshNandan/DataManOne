@@ -7,6 +7,7 @@ from engine.strict_json import decode
 from operations import release
 from operations.locked_profile import read_lock
 from operations.capacity import measure
+from operations.burst_capacity import validate as validate_burst
 from operations.recovery import validate_restored_relations
 
 
@@ -52,9 +53,10 @@ def validate(report, version, manifest_sha256, commit, lock_count):
         'reliability.unique_events': 12000, 'reliability.replayed_events': 400,
         'reliability.concurrent_clients': 4, 'reliability.outage_buffered_and_recovered': 250,
         'reliability.production_capacity_verified': False,
-        'upgrade.candidate': version, 'upgrade.previous': '1.0.0-rc.43',
-        'upgrade.changed_contract_files': ['config/settings.py'],
-        'upgrade.reviewed_settings_transition': True,
+        'upgrade.candidate': version, 'upgrade.previous': '1.0.0-rc.46',
+        'upgrade.changed_contract_files': [],
+        'upgrade.reviewed_settings_transition': False,
+        'burst_asset_integrity': True,
         'upgrade.same_schema_code_switch_candidate': True, 'upgrade.rollback_and_reupgrade': 'passed',
         'upgrade.publisher_authenticated': False, 'upgrade.production_approved': False,
         'locked_dependencies.passed': True, 'locked_dependencies.locked_packages': lock_count,
@@ -80,7 +82,7 @@ def validate(report, version, manifest_sha256, commit, lock_count):
     }.items():
         require(path, expected)
     count = report.get('restored_event_count') if isinstance(report, dict) else None
-    if type(count) is not int or count < 12654:
+    if type(count) is not int or count < 16654:
         failures.append('restored_event_count')
     else:
         require('counts.events', count)
@@ -95,6 +97,13 @@ def validate(report, version, manifest_sha256, commit, lock_count):
             failures.append('capacity.consistency')
     except (KeyError, TypeError, ValueError):
         failures.append('capacity.measurement')
+    try:
+        validate_burst(report['burst_workload'])
+        burst = report['burst_capacity']
+        if burst != measure(burst['before'],burst['after'],4000):
+            failures.append('burst_capacity.consistency')
+    except (KeyError,TypeError,ValueError,OverflowError):
+        failures.append('burst_workload.measurement')
     return {'version': version, 'git_commit': commit, 'manifest_sha256': manifest_sha256,
             'native_evidence_consistent': not failures, 'failed_fields': failures,
             'scope': 'Consistency check of disposable CI evidence, not independent authentication',

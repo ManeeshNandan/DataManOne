@@ -235,12 +235,20 @@ DMO_AGENT_TOKEN="$token" python -m ci.reliability_probe sustained "$work/reliabi
 probe verify-reliability
 capacity_snapshot > "$work/capacity-after.json"
 python -m operations.capacity --before "$work/capacity-before.json" --after "$work/capacity-after.json" --out "$work/capacity.json" --events 12000
+phase=multi-asset-burst
+(umask 077; probe seed-burst > "$work/burst-tokens.json")
+capacity_snapshot > "$work/burst-before.json"
+python -m ci.burst_probe "$work/burst-tokens.json" "$work/burst.json"
+rm -f "$work/burst-tokens.json"
+probe verify-burst
+capacity_snapshot > "$work/burst-after.json"
+python -m operations.capacity --before "$work/burst-before.json" --after "$work/burst-after.json" --out "$work/burst-capacity.json" --events 4000
 phase=code-switch
 # Pinned previously published source; only disposable hosted CI may perform this switch.
 previous=/opt/dmo-ci-previous
 sudo mkdir -m 0755 "$previous"
-git archive 2f589fc0763c561ecf2a2aaae5111573eaf5aca8 | sudo tar -xf - -C "$previous"
-if ! python -m operations.upgrade_plan --previous "$previous" --candidate . --reviewed-settings-transition > "$work/upgrade.json"; then
+git archive 3f160b0ec66d842f368911f9f7d7c4e197a478f5 | sudo tar -xf - -C "$previous"
+if ! python -m operations.upgrade_plan --previous "$previous" --candidate . > "$work/upgrade.json"; then
     cat "$work/upgrade.json"
     exit 1
 fi
@@ -274,6 +282,7 @@ ready_version /opt/datamanone
 [[ $(event_digest 55431 datamanone) == "$before" ]]
 [[ $(sudo sha256sum /etc/datamanone/server.env) == "$config_before" ]]
 probe verify-reliability
+probe verify-burst
 echo 'Same-schema rollback and re-upgrade preserved event rows and configuration'
 phase=recovery
 # Guarded signed backup + restore into a separate TLS cluster, using only synthetic data.
@@ -315,7 +324,7 @@ phase=ha-rehearsal
 source ci/ha_qualification.sh
 phase=evidence
 # Export only non-secret results, not native audit logs, dumps or private keys.
-python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" "$work/lock.json" "$work/security.json" "$work/ha.json" "$work/portal.json" "$work/capacity.json" "$work/pitr.json" <<'PY'
+python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" "$work/lock.json" "$work/security.json" "$work/ha.json" "$work/portal.json" "$work/capacity.json" "$work/pitr.json" "$work/burst.json" "$work/burst-capacity.json" <<'PY'
 import json, sys
 from pathlib import Path
 report = json.loads(Path(sys.argv[1]).read_text())
@@ -332,6 +341,9 @@ report['ha_rehearsal'] = json.loads(Path(sys.argv[8]).read_text())
 report['authenticated_portal'] = json.loads(Path(sys.argv[9]).read_text())
 report['capacity'] = json.loads(Path(sys.argv[10]).read_text())
 report['pitr_rehearsal'] = json.loads(Path(sys.argv[11]).read_text())
+report['burst_workload'] = json.loads(Path(sys.argv[12]).read_text())
+report['burst_capacity'] = json.loads(Path(sys.argv[13]).read_text())
+report['burst_asset_integrity'] = True
 import os
 from operations import release
 report.update(version=release.VERSION, git_commit=os.environ['GITHUB_SHA'], manifest_sha256=release.digest(Path(release.MANIFEST)))

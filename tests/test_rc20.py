@@ -1,6 +1,7 @@
 import unittest
 from operations.native_evidence import validate
 from operations.capacity import measure
+from operations.burst_capacity import metrics
 from operations.recovery import RELATION_COUNTS, RELATION_FAILURES
 
 VERSION = '1.0.0-rc.20'
@@ -14,7 +15,7 @@ def fixture():
         'native_installer': 'passed', 'https': 'passed', 'native_pgaudit': 'passed',
         'status': 'lab_restore_completed', 'restored_event_digest_match': True,
         'production_approved': False, 'application_validated': False,
-        'restored_event_count': 12675, 'counts': {'events': 12675},
+        'restored_event_count': 16675, 'counts': {'events': 16675},
         'restored_relationship_integrity': True,
         'pitr_rehearsal': {'status':'passed','source_markers':3,'restored_markers':2,'production_approved':False,
                            **dict.fromkeys(('base_backup_verified','archived_wal_verified','named_target_paused','post_target_write_excluded','event_digest_match','same_cluster_identity','read_only_recovery','recovery_copy_stopped','source_still_primary'),True)},
@@ -24,8 +25,12 @@ def fixture():
         'bounded_load': {'unique_events': 400, 'concurrent_clients': 4},
         'reliability': {'unique_events': 12000, 'replayed_events': 400, 'concurrent_clients': 4,
                         'outage_buffered_and_recovered': 250, 'production_capacity_verified': False},
-        'upgrade': {'candidate': VERSION, 'previous':'1.0.0-rc.43',
-                    'changed_contract_files':['config/settings.py'], 'reviewed_settings_transition':True,
+        'burst_workload': metrics([100.0]*40,[20.0]*4,2.0,.2),
+        'burst_capacity': measure({'events':12675,'event_bytes':5000000,'database_bytes':9000000,'wal_position':10000000},
+                                  {'events':16675,'event_bytes':6000000,'database_bytes':11000000,'wal_position':13000000},4000),
+        'burst_asset_integrity': True,
+        'upgrade': {'candidate': VERSION, 'previous':'1.0.0-rc.46',
+                    'changed_contract_files':[], 'reviewed_settings_transition':False,
                     'same_schema_code_switch_candidate': True,
                     'rollback_and_reupgrade': 'passed', 'publisher_authenticated': False, 'production_approved': False},
         'locked_dependencies': {'passed': True, 'locked_packages': 19, 'missing': [], 'unexpected': [], 'mismatched': []},
