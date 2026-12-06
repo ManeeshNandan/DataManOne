@@ -12,6 +12,9 @@ import subprocess  # nosec B404 - fixed read-only operator CLI commands
 import zipfile
 
 from operations import ci_evidence, release
+from operations.bounded_transfer import bounded_output
+
+MAX_TOTAL_ARCHIVES = 128 * 1024 * 1024
 
 
 def executable(name):
@@ -37,9 +40,8 @@ def retrieve(endpoint, destination, limit, *, cwd):
     ci_evidence.require(ci_evidence.positive(limit) and limit<=ci_evidence.MAX_ARCHIVE,
                         'Invalid download limit')
     with destination.open('xb') as stream:
-        subprocess.run([executable('gh'),'api','--hostname','github.com','--method','GET',endpoint],  # nosec B603 B607 - absolute resolved CLI, validated fixed GET endpoint, no shell
-                       cwd=cwd, stdout=stream, stderr=subprocess.DEVNULL,
-                       check=True, timeout=90)
+        bounded_output([executable('gh'),'api','--hostname','github.com','--method','GET',endpoint],
+                       stream,limit,cwd=cwd,timeout=90)
     ci_evidence.require(0 < destination.stat().st_size <= limit,
                         'Downloaded evidence size is outside contract')
 
@@ -83,7 +85,11 @@ def collect(source, destination, repository, commit, run_ids, *, fetch=retrieve)
         run,_,artifacts=ci_evidence.workflow_metadata(root,key,repository,commit)
         ci_evidence.require(run['id']==run_id,'Returned workflow run ID mismatch')
         metadata[key]=artifacts
-    # Validate every run before downloading any archive.
+    # Validate every run before downloading any archive. Bound the aggregate
+    # declared archive size as well as each actual transfer.
+    ci_evidence.require(sum(row['size_in_bytes'] for artifacts in metadata.values()
+                            for row in artifacts.values())<=MAX_TOTAL_ARCHIVES,
+                        'Aggregate evidence archive budget exceeded')
     for key,artifacts in metadata.items():
         for row in artifacts.values():
             archive=destination/key/(str(row['id'])+'.zip')

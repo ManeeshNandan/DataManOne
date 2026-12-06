@@ -33,8 +33,8 @@
       "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
     },
     "README.md": {
-      "bytes": 9549,
-      "sha256": "eedb1ef682711c68a4451644688dfb0155a2842e4b6f66ba514c8b492833f0aa"
+      "bytes": 9591,
+      "sha256": "d567fc22d6d4ce87847855b21e5306ae645955364aee4f5a9e1ca3a25efec4bc"
     },
     "SECURITY.md": {
       "bytes": 394,
@@ -606,7 +606,7 @@
     },
     "deploy/helm/datamanone/Chart.yaml": {
       "bytes": 177,
-      "sha256": "0ceb0d3dfbdfa293dc71cfc76c4f91a894660b323057fed5b22cb4e4bd37f547"
+      "sha256": "f9c17f1dea06e2adc9c20b90ad9ae8931644285f41aa1d036a19f85d46232434"
     },
     "deploy/helm/datamanone/templates/web.yaml": {
       "bytes": 1637,
@@ -614,7 +614,7 @@
     },
     "deploy/helm/datamanone/values.yaml": {
       "bytes": 103,
-      "sha256": "017f2fd9dc4b32ac6526e7977ab1654f9350eb5cf12d5f3dfb585ac910c6e1b7"
+      "sha256": "93514dc7adfd084fac28356b04213b2ec95ca89e9559b1dc777f0e8e1cfee8f0"
     },
     "deploy/install-local.sh": {
       "bytes": 381,
@@ -626,7 +626,7 @@
     },
     "deploy/kubernetes/web.yaml": {
       "bytes": 1748,
-      "sha256": "36dfdf31019f44be9cdaf51d116047e0baa5e9e05b5c7dec06ea10db709fbb96"
+      "sha256": "bcbf5dab2dbb2b25531d0edb743aafd91fb8ecd21f19d4968a311e9342aa95e6"
     },
     "deploy/monitoring/alerts.example.yml": {
       "bytes": 976,
@@ -665,8 +665,8 @@
       "sha256": "f4d1fa5a697209f4387d5061ea8f4f1ff8a277774d33a2edc00d36d852cc338c"
     },
     "docs/FEATURE_STATUS.md": {
-      "bytes": 9135,
-      "sha256": "c1119ba9775f2e35f4c6ef72bd250b321718ba1e93976bfb9b267212720329fd"
+      "bytes": 9420,
+      "sha256": "b57e966111970218f92ef42590ed0572cb9b6a76b60bc44f46eeac08c58a02c1"
     },
     "docs/POSTGRESQL.md": {
       "bytes": 2960,
@@ -951,6 +951,10 @@
     "docs/RC54_INTERNAL_TLS.md": {
       "bytes": 2070,
       "sha256": "88f7211e57344e7c43401cd1c02cd057b6d83d7d3ee1f8b2d5c0de15e34f5fe4"
+    },
+    "docs/RC55_QUALIFIED_BASELINE.md": {
+      "bytes": 2426,
+      "sha256": "1829799e3c851e83a9e5818abc45da9b058067d67ffe3013a72cb070c2da3046"
     },
     "docs/RC5_FEATURE_STATUS.md": {
       "bytes": 1449,
@@ -1364,6 +1368,10 @@
       "bytes": 1103,
       "sha256": "a96b1237714d823803ca7f41c79494630a8f6b70c6940ce63890ea5e4f58909d"
     },
+    "operations/bounded_transfer.py": {
+      "bytes": 3526,
+      "sha256": "c4ff47a194ee9c2a4b934b17fdf0848c8dce0711a4eb6fd5928faeaf4c29be93"
+    },
     "operations/burst_capacity.py": {
       "bytes": 2363,
       "sha256": "6c27d4a696b439dac66148020e3b15c27ee9b6290a9a5337409fbe07f98d8c53"
@@ -1381,8 +1389,8 @@
       "sha256": "8ffd86530148bb3233b6da342ebc1d59a4959cbec274bed478f28751d37a2df1"
     },
     "operations/collect_ci_evidence.py": {
-      "bytes": 5981,
-      "sha256": "be4a412db9831169e76ece40fcdd8709245f91154d6066f376db75e67ccdab52"
+      "bytes": 6243,
+      "sha256": "5e1beb55772d3b84955b4d7105bc30e709e39e057a6e5e1997e9b6b14ab887ee"
     },
     "operations/compatibility.py": {
       "bytes": 2833,
@@ -1446,7 +1454,7 @@
     },
     "operations/release.py": {
       "bytes": 6822,
-      "sha256": "e91648cc75f01b9bc9aa043fb95190fda62bc22f215af857ff0cd99ac3b24463"
+      "sha256": "7d550c2fedee1644d6d36db41cf672ae30429e95d1f76271606ce2b90c7c7fb5"
     },
     "operations/report_files.py": {
       "bytes": 3637,
@@ -1789,16 +1797,20 @@
       "sha256": "e55fe18509f7dd62190779c6f95ccf7bb83563e48fa6b022716dbd801068d5b2"
     },
     "tests/test_rc52.py": {
-      "bytes": 4204,
-      "sha256": "729db613024b45523f06b3cafd81acc5aeb755c3153a39d8ad7abfa7f729c598"
+      "bytes": 4260,
+      "sha256": "7420119feedbd588853b05c50e0e77d03f5b57abf4ebb1ddbe3b9f1b49ec8040"
     },
     "tests/test_rc53.py": {
       "bytes": 2566,
-      "sha256": "c52026836b43c4ec7952d1916e65d367e209e5f9b8f00e731e5d9113a7817b0d"
+      "sha256": "30362e0eb14c206c432df5cd075a23a18738f4eac7eed51950ef0cec03a06a62"
     },
     "tests/test_rc54.py": {
       "bytes": 2453,
       "sha256": "18e71a671730772eef0b1ecd3147d928c61e7f3b446e7dec506b75b8ba6bd7ef"
+    },
+    "tests/test_rc55.py": {
+      "bytes": 2507,
+      "sha256": "9d06a35bd8e0b8ceee9a25292543aad0a55661523fa6ee102816f4311f780004"
     },
     "tests/test_rc6.py": {
       "bytes": 6336,
@@ -1867,5 +1879,5 @@
   },
   "format": 1,
   "product": "DataManOne",
-  "version": "1.0.0-rc.54"
+  "version": "1.0.0-rc.55"
 }

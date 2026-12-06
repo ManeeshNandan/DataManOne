@@ -29,7 +29,7 @@ class EvidenceBoundaryTests(unittest.TestCase):
     def test_invalid_endpoint_cannot_execute_or_write(self):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/'output'
-            with patch('operations.collect_ci_evidence.subprocess.run') as run:
+            with patch('operations.collect_ci_evidence.bounded_output') as run:
                 with self.assertRaises(ValueError):
                     retrieve('repos/../evil/actions/runs/1',path,100,cwd=Path(tmp))
                 run.assert_not_called()
