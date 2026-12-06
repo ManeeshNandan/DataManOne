@@ -1,0 +1,7 @@
+# RC37 — Restored relationship integrity
+
+RC36 application and release checks passed before staging; native qualification was pending. The existing signed logical backup and new-database restore rehearsal now rejects unexpected bundle files before copying into isolated staging. The restored database must preserve the probed lab endpoint, cluster identity, server version and writable role, apart from the intentionally new database name. Identity is rechecked after integrity queries.
+
+The restore drill checks event-to-collector asset identity, alert-to-event asset identity, asset-to-organisation references and collector-to-asset references using aggregate SQL in the restored lab database. Any missing or inconsistent relationship fails the drill; nullable historical alert events remain supported. Counts of organisations, assets and collectors are reported without names, credentials or row values. The native CI evidence validator requires the strict relationship-count contract as well as the existing source-versus-restore event digest check.
+
+No automatic promotion, destructive cleanup or production restore is added. This is partial database-level validation, not proof of application startup, complete schema equivalence, point-in-time recovery, cross-host fencing or production readiness. No new migration or dependency. Regression tests cover unexpected bundle entries, endpoint changes, malformed counts, inconsistent relationships and missing native evidence.

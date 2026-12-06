@@ -243,11 +243,47 @@ def verify_bundle(bundle, public_key):
     return m
 
 
+RESTORE_RELATIONS = """SELECT json_build_object(
+'organisations', (SELECT count(*) FROM public.dam_organisation),
+'assets', (SELECT count(*) FROM public.dam_asset),
+'collectors', (SELECT count(*) FROM public.dam_agent),
+'event_collector_mismatches', (SELECT count(*) FROM public.dam_event e
+    LEFT JOIN public.dam_agent a ON a.id=e.agent_id
+    LEFT JOIN public.dam_asset s ON s.id=e.asset_id
+    WHERE a.id IS NULL OR s.id IS NULL OR a.asset_id IS DISTINCT FROM e.asset_id),
+'alert_asset_mismatches', (SELECT count(*) FROM public.dam_alert a
+    LEFT JOIN public.dam_event e ON e.id=a.event_id
+    WHERE a.event_id IS NOT NULL AND (e.id IS NULL OR e.asset_id IS DISTINCT FROM a.asset_id)),
+'asset_organisation_mismatches', (SELECT count(*) FROM public.dam_asset a
+    LEFT JOIN public.dam_organisation o ON o.id=a.organisation_id WHERE o.id IS NULL),
+'collector_asset_mismatches', (SELECT count(*) FROM public.dam_agent a
+    LEFT JOIN public.dam_asset s ON s.id=a.asset_id WHERE s.id IS NULL))"""
+RELATION_COUNTS = {'organisations', 'assets', 'collectors'}
+RELATION_FAILURES = {'event_collector_mismatches', 'alert_asset_mismatches',
+                     'asset_organisation_mismatches', 'collector_asset_mismatches'}
+
+
+def validate_restored_relations(row):
+    if (not isinstance(row, dict) or set(row) != RELATION_COUNTS | RELATION_FAILURES
+            or any(type(v) is not int or v < 0 for v in row.values())
+            or any(row[k] != 0 for k in RELATION_FAILURES)):
+        raise ValueError('Restored application relationship integrity failed')
+    return row
+
+
+def require_lab_identity(current, target, lab_name):
+    validate_probe(current)
+    if current != {**target, 'database': lab_name} or not primary(current):
+        raise ValueError('Lab database identity or role changed')
+
+
 def restore_drill(client, service, bundle, public_key, lab_name, expected_lab_cluster, scratch):
     if not LAB.fullmatch(lab_name) or not SYSID.fullmatch(expected_lab_cluster):
         raise ValueError('Explicit lab name and cluster ID required')
     # Copy first to private staging to avoid a path replacement between verification and restore.
     bundle = private_dir(bundle)
+    if {p.name for p in bundle.iterdir()} != {'database.dump','manifest.json','manifest.sig'}:
+        raise ValueError('Unexpected backup bundle contents')
     with tempfile.TemporaryDirectory(prefix='dmo-restore-', dir=private_dir(scratch)) as tmp:
         stage = Path(tmp)
         for name in ('database.dump','manifest.json','manifest.sig'):
@@ -263,17 +299,18 @@ def restore_drill(client, service, bundle, public_key, lab_name, expected_lab_cl
         client.run('pg_restore', ['--list', str(stage/'database.dump')])
         client.run('createdb', ['-w','--template=template0','--maintenance-db='+client.dsn(service, endpoint=target), lab_name])
         current = client.probe(service, lab_name, endpoint=target)
-        if current['cluster'] != target['cluster'] or current['database'] != lab_name or not primary(current):
-            raise ValueError('Created database identity mismatch; manual lab cleanup required')
+        require_lab_identity(current, target, lab_name)
         dsn = client.dsn(service, lab_name, endpoint=target)
         client.run('pg_restore', ['-w','--exit-on-error','--single-transaction','--no-owner','--no-privileges','--dbname='+dsn,str(stage/'database.dump')])
         current = client.probe(service, lab_name, endpoint=target)
-        if current['cluster'] != target['cluster'] or current['database'] != lab_name or not primary(current):
-            raise ValueError('Restored database identity mismatch')
+        require_lab_identity(current, target, lab_name)
         counts = strict_loads(client.query(dsn, "SELECT json_build_object('migrations', (SELECT count(*) FROM public.django_migrations), 'events', (SELECT count(*) FROM public.dam_event))"))
         if not isinstance(counts, dict) or set(counts) != {'migrations','events'} or any(type(v) is not int or v < 0 for v in counts.values()) or counts['migrations'] == 0:
             raise ValueError('Invalid restored application evidence')
+        relations = validate_restored_relations(strict_loads(client.query(dsn, RESTORE_RELATIONS), max_bytes=16384))
+        require_lab_identity(client.probe(service, lab_name, endpoint=target), target, lab_name)
         return {'status':'lab_restore_completed','backup_sha256':m['sha256'],'target':current,'counts':counts,
+                'restored_relations':relations, 'restored_relationship_integrity':True,
                 'elapsed_seconds':round(time.monotonic()-started,3), 'application_validated':False,
                 'production_approved':False}
 

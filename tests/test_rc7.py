@@ -30,6 +30,8 @@ class FakeClient:
         if program=='pg_dump':
             Path(next(x[7:] for x in args if x.startswith('--file='))).write_bytes(b'synthetic pg dump')
     def query(self, dsn, sql):
+        if sql == r.RESTORE_RELATIONS:
+            return json.dumps({**dict.fromkeys(r.RELATION_COUNTS, 1), **dict.fromkeys(r.RELATION_FAILURES, 0)}).encode()
         return b'{"migrations":9,"events":42}'
 
 
@@ -72,7 +74,52 @@ class RecoveryTests(unittest.TestCase):
     def test_restore_drill(self):
         c=FakeClient(node('456')); evidence=r.restore_drill(c,'lab',self.bundle(),self.pub,'dmo_restore_test','456',self.root)
         self.assertEqual(evidence['counts']['events'],42); self.assertFalse(evidence['production_approved'])
+        self.assertTrue(evidence['restored_relationship_integrity'])
         self.assertIn('--single-transaction',c.calls[-1][1]); self.assertNotIn('--clean',c.calls[-1][1])
+    def test_restore_rejects_unexpected_bundle_file(self):
+        bundle=self.bundle()
+        (bundle/'extra.txt').write_text('unexpected')
+        client=FakeClient(node('456'))
+        with self.assertRaises(ValueError):
+            r.restore_drill(client,'lab',bundle,self.pub,'dmo_restore_test','456',self.root)
+        self.assertEqual(client.calls,[])
+
+    def test_restore_detects_changed_endpoint(self):
+        client=FakeClient(node('456'))
+        original=client.probe
+        def changed(service,database=None,endpoint=None):
+            row=original(service,database,endpoint)
+            if database: row['port']=5433
+            return row
+        client.probe=changed
+        with self.assertRaises(ValueError):
+            r.restore_drill(client,'lab',self.bundle(),self.pub,'dmo_restore_test','456',self.root)
+        self.assertEqual([p for p,_ in client.calls],['pg_restore','createdb'])
+
+    def test_restore_rejects_cross_asset_event(self):
+        client=FakeClient(node('456'))
+        original=client.query
+        def bad(dsn,sql):
+            if sql == r.RESTORE_RELATIONS:
+                row=json.loads(original(dsn,sql))
+                row['event_collector_mismatches']=1
+                return json.dumps(row).encode()
+            return original(dsn,sql)
+        client.query=bad
+        with self.assertRaises(ValueError):
+            r.restore_drill(client,'lab',self.bundle(),self.pub,'dmo_restore_test','456',self.root)
+
+    def test_relation_counts_strict(self):
+        row={**dict.fromkeys(r.RELATION_COUNTS, 1), **dict.fromkeys(r.RELATION_FAILURES, 0)}
+        self.assertEqual(r.validate_restored_relations(row),row)
+        for key in row:
+            for bad in (False,-1,'0'):
+                with self.subTest(key=key,bad=bad), self.assertRaises(ValueError):
+                    r.validate_restored_relations({**row,key:bad})
+        for key in r.RELATION_FAILURES:
+            with self.assertRaises(ValueError):
+                r.validate_restored_relations({**row,key:1})
+
     def test_create_failure_stops_restore(self):
         c=FakeClient(node('456')); run=c.run
         def fail(program,args,**kw):

@@ -1,6 +1,7 @@
 import unittest
 from operations.native_evidence import validate
 from operations.capacity import measure
+from operations.recovery import RELATION_COUNTS, RELATION_FAILURES
 
 VERSION = '1.0.0-rc.20'
 COMMIT = 'a' * 40
@@ -14,6 +15,8 @@ def fixture():
         'status': 'lab_restore_completed', 'restored_event_digest_match': True,
         'production_approved': False, 'application_validated': False,
         'restored_event_count': 12675, 'counts': {'events': 12675},
+        'restored_relationship_integrity': True,
+        'restored_relations': {**dict.fromkeys(RELATION_COUNTS, 1), **dict.fromkeys(RELATION_FAILURES, 0)},
         'capacity': measure({'events': 675, 'event_bytes': 100000, 'database_bytes': 2000000, 'wal_position': 1000000}, {'events': 12675, 'event_bytes': 5000000, 'database_bytes': 9000000, 'wal_position': 10000000}, 12000),
         'bounded_load': {'unique_events': 400, 'concurrent_clients': 4},
         'reliability': {'unique_events': 12000, 'replayed_events': 400, 'concurrent_clients': 4,
@@ -53,6 +56,14 @@ class NativeEvidenceTests(unittest.TestCase):
         report = fixture()
         report['counts']['events'] -= 1
         self.assertIn('counts.events', self.check(report)['failed_fields'])
+
+    def test_restore_relation_evidence_required(self):
+        report = fixture()
+        del report['restored_relations']
+        self.assertIn('restored_relations', self.check(report)['failed_fields'])
+        report = fixture()
+        report['restored_relations']['event_collector_mismatches'] = 1
+        self.assertIn('restored_relations', self.check(report)['failed_fields'])
 
     def test_boolean_is_not_integer(self):
         report = fixture()

@@ -7,6 +7,7 @@ from engine.strict_json import decode
 from operations import release
 from operations.locked_profile import read_lock
 from operations.capacity import measure
+from operations.recovery import validate_restored_relations
 
 
 def validate(report, version, manifest_sha256, commit, lock_count):
@@ -28,6 +29,7 @@ def validate(report, version, manifest_sha256, commit, lock_count):
         'version': version, 'manifest_sha256': manifest_sha256, 'git_commit': commit,
         'native_installer': 'passed', 'https': 'passed', 'native_pgaudit': 'passed',
         'status': 'lab_restore_completed', 'restored_event_digest_match': True,
+        'restored_relationship_integrity': True,
         'production_approved': False, 'application_validated': False,
         'bounded_load.unique_events': 400, 'bounded_load.concurrent_clients': 4,
         'reliability.unique_events': 12000, 'reliability.replayed_events': 400,
@@ -63,6 +65,10 @@ def validate(report, version, manifest_sha256, commit, lock_count):
         failures.append('restored_event_count')
     else:
         require('counts.events', count)
+    try:
+        validate_restored_relations(report['restored_relations'])
+    except (KeyError, TypeError, ValueError):
+        failures.append('restored_relations')
     try:
         capacity = report['capacity']
         expected_capacity = measure(capacity['before'], capacity['after'], 12000)
