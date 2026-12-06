@@ -1,0 +1,11 @@
+# RC52 — Exact-commit evidence collection
+
+RC51 passed all 13 test/integration jobs, including secure Kafka job 145944455175, and release validation. Native qualification was pending at staging. The original secure Kafka archive 15969625806 was independently downloaded and its SHA-256 b322cece3656a18ad9e387fc1d7a4ef4960f10dc444a91f5cebfbbfa1175dc21 matched GitHub metadata. Its report confirms client mTLS, ACL and leader failover assertions but explicitly excludes inter-broker TLS, cross-host and production approval.
+
+RC52 adds an operator CLI that uses an independently authenticated GitHub CLI to retrieve the exact successful push workflow metadata and original ZIP archives for all 17 jobs and 15 artifacts. It requires an exact checked-out Git commit and verified source manifest, explicit distinct run IDs, a new private directory outside the checkout, and the existing strict metadata and report contracts. All three workflow metadata sets are checked before artifact downloads. Only fixed read-only GitHub API endpoints are constructed, never arbitrary download URLs. Original archives are retained without extraction. A failed run leaves an INCOMPLETE marker and never emits a successful assessment; retry with a new directory. The CLI uses per-request timeouts and checks file sizes after transfer; it does not impose a streaming disk quota.
+
+From an exact verified checkout with Git and gh installed and authenticated for read access, run:
+
+    python -m operations.collect_ci_evidence --commit EXACT_40_HEX_SHA --tests-run TEST_RUN_ID --release-run RELEASE_RUN_ID --native-run NATIVE_RUN_ID --destination /private/new-evidence-directory
+
+The resulting assessment.json is a consistency report, not a publisher signature or production certification. Use the exact candidate's own completed first-attempt push runs. The CLI does not modify GitHub, deploy or promote branches. Regression tests mock the read-only retrieval boundary and failure handling. No new mandatory application dependency or schema migration. Actual RC52 runtime and full artifact collection, inter-broker TLS, cross-host infrastructure, independent VAPT, trusted signing and production owner approval remain required.

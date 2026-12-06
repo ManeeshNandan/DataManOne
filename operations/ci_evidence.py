@@ -66,7 +66,7 @@ def named_records(envelope, key, expected):
     return records
 
 
-def check_workflow(root, key, repository, commit):
+def workflow_metadata(root, key, repository, commit):
     name, path, expected_jobs, expected_artifacts = CONTRACT[key]
     run = object_json(root/'run.json')
     require(positive(run.get('id')) and type(run.get('run_attempt')) is int
@@ -87,8 +87,7 @@ def check_workflow(root, key, repository, commit):
                 and row.get('status')=='completed' and row.get('conclusion')=='success',
                 'Job identity or success mismatch')
     artifacts = named_records(object_json(root/'artifacts.json'),'artifacts',expected_artifacts)
-    archive_paths = {}
-    for label,row in artifacts.items():
+    for row in artifacts.values():
         origin = row.get('workflow_run')
         digest = row.get('digest')
         require(row.get('expired') is False and isinstance(origin,dict)
@@ -97,10 +96,18 @@ def check_workflow(root, key, repository, commit):
                 'Artifact expired or belongs to another run')
         require(isinstance(digest,str) and re.fullmatch(r'sha256:[0-9a-f]{64}',digest),
                 'Missing archive digest')
+        require(positive(row.get('size_in_bytes')) and row['size_in_bytes'] <= MAX_ARCHIVE,
+                'Invalid artifact metadata size')
+    return run, jobs, artifacts
+
+
+def check_workflow(root, key, repository, commit):
+    run, jobs, artifacts = workflow_metadata(root,key,repository,commit)
+    archive_paths = {}
+    for label,row in artifacts.items():
         archive = root/(str(row['id'])+'.zip')
+        digest = row['digest']
         require(archive.is_file() and not archive.is_symlink()
-                and 0 < archive.stat().st_size <= MAX_ARCHIVE
-                and type(row.get('size_in_bytes')) is int
                 and archive.stat().st_size==row['size_in_bytes'], 'Invalid artifact archive size')
         require(release.digest(archive)==digest[7:], 'Artifact archive digest mismatch')
         archive_paths[label] = archive
