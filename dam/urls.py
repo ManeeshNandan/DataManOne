@@ -18,3 +18,5 @@ urlpatterns += [path('operations/reports/',operations_views.reports,name='report
 
 from governance import v08_views
 urlpatterns += [path('governance/local-ai/',v08_views.local_assistant,name='local_ai'),path('governance/models/',v08_views.models,name='model_lifecycle')]
+
+urlpatterns += [path('governance/collectors/<uuid:public_id>/lifecycle/',governance_views.collector_lifecycle,name='collector_lifecycle')]

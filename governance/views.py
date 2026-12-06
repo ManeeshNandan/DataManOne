@@ -90,7 +90,7 @@ def health(request):
     from dam.models import Delivery,Event
     from django.db.models import Count
     cutoff=timezone.now()-timedelta(minutes=5)
-    agents=Agent.objects.filter(asset__organisation=org,active=True)
+    agents=Agent.objects.filter(asset__organisation=org,active=True,asset__active=True)
     stats=[('Active collectors',agents.count()),('Recently seen collectors',agents.filter(last_seen__gte=cutoff).count()),('Pending deliveries',Delivery.objects.filter(event__asset__organisation=org,delivered_at__isnull=True).count()),('Stored events',Event.objects.filter(asset__organisation=org).count())]
     findings=Finding.objects.filter(asset__organisation=org,state='open').values('severity').annotate(total=Count('pk')).order_by('severity')
     return render(request,'governance/health.html',context(request,stats=stats,findings=findings))
@@ -113,8 +113,32 @@ def rotate_agent(request,pk):
     from django.db import transaction
     org=allowed(request,admin=True)
     with transaction.atomic():
-        agent=get_object_or_404(Agent.objects.select_for_update(),pk=pk,asset__organisation=org,active=True)
+        agent=get_object_or_404(Agent.objects.select_for_update(),pk=pk,asset__organisation=org,active=True,asset__active=True)
         token,agent.token_hash=issue_token();agent.save(update_fields=['token_hash']);audit(org,request.user,'collector_token_rotated',agent.public_id)
+    response=render(request,'dam/token.html',context(request,token=token,agent=agent));response['Cache-Control']='no-store';return response
+
+@login_required
+@require_POST
+def collector_lifecycle(request,public_id):
+    from django.db import transaction
+    from dam.services import issue_token
+    org=allowed(request,admin=True)
+    action=request.POST.get('action')
+    if action not in ('suspend','resume'):raise PermissionDenied('Invalid collector action')
+    with transaction.atomic():
+        agent=get_object_or_404(Agent.objects.select_related('asset').select_for_update(),public_id=public_id,asset__organisation=org)
+        if action=='resume' and not agent.asset.active:raise PermissionDenied('Asset disabled')
+        active=action=='resume'
+        if agent.active==active:return redirect('listing',section='agents')
+        token,agent.token_hash=issue_token()
+        agent.active=active
+        fields=['active','token_hash']
+        if active:
+            # A resumed collector must prove connectivity with its new credential.
+            agent.last_seen=None;fields.append('last_seen')
+        agent.save(update_fields=fields)
+        audit(org,request.user,'collector_resumed' if active else 'collector_suspended',agent.public_id)
+    if not active:return redirect('listing',section='agents')
     response=render(request,'dam/token.html',context(request,token=token,agent=agent));response['Cache-Control']='no-store';return response
 
 @login_required

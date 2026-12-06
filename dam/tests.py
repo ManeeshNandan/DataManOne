@@ -430,3 +430,64 @@ class MFAProvisioningTests(TransactionTestCase):
             self.assertFalse(UserMFA.objects.get(user=self.user).enabled)
             with self.assertRaises(CommandError):call_command('dmo_mfa_provision',username=self.user.username,out=str(Path(d)/'second'),confirm_identity=True,stdout=output)
             self.assertFalse((Path(d)/'second').exists())
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class CollectorLifecycleTests(TransactionTestCase):
+    def setUp(self):
+        self.org=Organisation.objects.create(name='Fleet lab')
+        self.other=Organisation.objects.create(name='Foreign fleet')
+        self.user=get_user_model().objects.create_user(username='fleet-admin')
+        Membership.objects.create(organisation=self.org,user=self.user,role='admin')
+        self.asset=Asset.objects.create(organisation=self.org,name='Fleet source',engine='postgresql')
+        self.foreign=Asset.objects.create(organisation=self.other,name='Foreign source',engine='postgresql')
+        self.token,digest=issue_token()
+        self.agent=Agent.objects.create(asset=self.asset,name='Fleet reader',token_hash=digest)
+        self.other_agent=Agent.objects.create(asset=self.foreign,name='Foreign reader',token_hash=issue_token()[1])
+        self.client.force_login(self.user)
+
+    def heartbeat(self,material):
+        return self.client.post(reverse('collector',args=['heartbeat']),b'{}',content_type='application/json',HTTP_AUTHORIZATION='Bearer '+material)
+
+    def test_suspend_resume_requires_new_credential(self):
+        self.assertEqual(self.heartbeat(self.token).status_code,200)
+        url=reverse('collector_lifecycle',args=[self.agent.public_id])
+        self.assertEqual(self.client.get(url).status_code,405)
+        self.assertEqual(self.client.post(url,{'action':'suspend'}).status_code,302)
+        self.agent.refresh_from_db();self.assertFalse(self.agent.active)
+        suspended_digest=self.agent.token_hash
+        self.assertEqual(self.heartbeat(self.token).status_code,401)
+        self.assertEqual(self.client.post(url,{'action':'suspend'}).status_code,302)
+        self.agent.refresh_from_db();self.assertEqual(self.agent.token_hash,suspended_digest)
+        response=self.client.post(url,{'action':'resume'})
+        self.assertEqual(response.status_code,200);self.assertEqual(response['Cache-Control'],'no-store')
+        new_material=response.context['token'];self.agent.refresh_from_db()
+        self.assertTrue(self.agent.active);self.assertIsNone(self.agent.last_seen)
+        self.assertEqual(self.heartbeat(self.token).status_code,401)
+        self.assertEqual(self.heartbeat(new_material).status_code,200)
+
+    def test_scope_and_disabled_asset(self):
+        url=reverse('collector_lifecycle',args=[self.other_agent.public_id])
+        self.assertEqual(self.client.post(url,{'action':'suspend'}).status_code,404)
+        url=reverse('collector_lifecycle',args=[self.agent.public_id])
+        self.assertEqual(self.client.post(url,{'action':'suspend'}).status_code,302)
+        self.asset.active=False;self.asset.save(update_fields=['active'])
+        self.assertEqual(self.client.post(url,{'action':'resume'}).status_code,403)
+        Membership.objects.filter(organisation=self.org,user=self.user).update(role='analyst')
+        self.assertEqual(self.client.post(url,{'action':'suspend'}).status_code,403)
+
+    def test_name_edit_cannot_change_lifecycle(self):
+        self.assertEqual(self.heartbeat(self.token).status_code,200)
+        self.agent.refresh_from_db();last_seen=self.agent.last_seen;digest=self.agent.token_hash
+        self.assertEqual(self.client.post(reverse('edit',args=['agents',self.agent.pk]),{'name':'Renamed','active':'','asset':self.foreign.pk}).status_code,302)
+        self.agent.refresh_from_db();self.assertEqual(self.agent.name,'Renamed');self.assertTrue(self.agent.active)
+        self.assertEqual(self.agent.asset_id,self.asset.pk);self.assertEqual(self.agent.token_hash,digest);self.assertEqual(self.agent.last_seen,last_seen)
+
+    def test_fleet_filters_and_no_foreign_data(self):
+        url=reverse('listing',args=['agents'])
+        self.assertContains(self.client.get(url,{'state':'never_seen'}),'Fleet reader')
+        self.assertNotContains(self.client.get(url,{'state':'never_seen'}),'Foreign reader')
+        self.assertEqual(self.heartbeat(self.token).status_code,200)
+        self.assertNotContains(self.client.get(url,{'state':'never_seen'}),'Fleet reader')
+        self.assertContains(self.client.get(url,{'state':'recent'}),'Fleet reader')
+        self.assertEqual(self.client.get(url,{'state':'invalid'}).status_code,403)

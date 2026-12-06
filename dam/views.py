@@ -57,7 +57,7 @@ def dashboard(request):
     since=timezone.now()-timedelta(hours=24)
     stats=[('Active assets',assets.filter(active=True).count()),('Events / 24h',events.filter(occurred_at__gte=since).count()),('Open alerts',alerts.exclude(state='resolved').count()),('Critical alerts',alerts.filter(severity='critical').exclude(state='resolved').count())]
     ops=list(events.filter(occurred_at__gte=since).values('operation').annotate(n=Count('pk')).order_by('-n')[:10]); peak=max([x['n'] for x in ops] or [1]); ops=[{**x,'pct':round(x['n']*100/peak)} for x in ops]
-    return render(request,'dam/dashboard.html',context(request,stats=stats,operations=ops,recent=alerts[:10] if role!='viewer' else [],online=Agent.objects.filter(asset__organisation=org,active=True,last_seen__gte=timezone.now()-timedelta(minutes=5)).count()))
+    return render(request,'dam/dashboard.html',context(request,stats=stats,operations=ops,recent=alerts[:10] if role!='viewer' else [],online=Agent.objects.filter(asset__organisation=org,active=True,asset__active=True,last_seen__gte=timezone.now()-timedelta(minutes=5)).count()))
 
 # Explicit forms and column allowlists: no tenant or token-hash fields in public forms.
 CONFIG={
@@ -97,6 +97,10 @@ def filtered(request,section,org):
         expr=Q()
         for field in search: expr |= Q(**{field+'__icontains':q})
         qs=qs.filter(expr)
+    if section=='agents':
+        from operations.fleet import filter_state
+        try: qs=filter_state(qs,request.GET.get('state',''),timezone.now())
+        except ValueError: raise PermissionDenied('Invalid collector state') from None
     if section in ('activity','sessions'):
         from django.utils.dateparse import parse_date
         for field,lookup in [('from','occurred_at__date__gte'),('to','occurred_at__date__lte')]:
@@ -122,7 +126,14 @@ def listing(request,section):
     can_edit=bool(fields) and (role=='admin' or role=='analyst' and required=='analyst')
     page=Paginator(filtered(request,section,org),50).get_page(request.GET.get('page'))
     rows=[{'id':obj.pk,'values':[getattr(obj,c) for c in columns]} for obj in page.object_list]
-    return render(request,'dam/list.html',context(request,section=section,title=dict(NAV).get(section,section),columns=[model._meta.get_field(c).verbose_name.title() for c in columns],rows=rows,page=page,can_edit=can_edit,can_create=can_edit and section in CREATABLE and (section!='members' or request.user.is_superuser),q=request.GET.get('q','')))
+    labels=[model._meta.get_field(c).verbose_name.title() for c in columns]
+    if section=='agents':
+        from operations.fleet import collector_state
+        now=timezone.now();labels.append('Fleet status')
+        for row,obj in zip(rows,page.object_list):
+            row.update(public_id=obj.public_id,active=obj.active,asset_active=obj.asset.active)
+            row['values'].append(collector_state(obj.active,obj.asset.active,obj.last_seen,now))
+    return render(request,'dam/list.html',context(request,section=section,title=dict(NAV).get(section,section),columns=labels,rows=rows,state=request.GET.get('state',''),page=page,can_edit=can_edit,can_create=can_edit and section in CREATABLE and (section!='members' or request.user.is_superuser),q=request.GET.get('q','')))
 
 @login_required
 def edit(request,section,pk=None):
@@ -133,7 +144,7 @@ def edit(request,section,pk=None):
     obj=get_object_or_404(qs_for(section,org),pk=pk) if pk else model()
     if scope=='organisation': obj.organisation=org
     # Prevent moving an enrolled agent to another asset, including within a tenant.
-    fields=[f for f in fields if not (section=='agents' and pk and f=='asset')]
+    fields=[f for f in fields if not (section=='agents' and pk and f in ('asset','active'))]
     Form=forms.modelform_factory(model,fields=fields)
     form=Form(request.POST or None,instance=obj)
     if 'asset' in form.fields: form.fields['asset'].queryset=Asset.objects.filter(organisation=org,active=True)
@@ -157,7 +168,11 @@ def edit(request,section,pk=None):
             if section=='agents' and pk is None: token,obj.token_hash=issue_token()
             try:
                 with transaction.atomic():
-                    obj.save()
+                    if section=='agents' and pk:
+                        # Never overwrite credentials, asset binding or last_seen from a stale form.
+                        obj.save(update_fields=['name'])
+                    else:
+                        obj.save()
                     if section=='policies':
                         from governance.services import revision
                         revision(obj,request.user)
