@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 import re
 import uuid
 
-VERSION = '1.0.0-rc.60'
+VERSION = '1.0.0-rc.61'
 MANIFEST = 'SOURCE_MANIFEST.json'
 SKIP_DIRS = {'.git', '.venv', 'venv', '__pycache__', '.pytest_cache', 'staticfiles', 'reports'}
 
@@ -89,14 +89,28 @@ def check_fingerprint(key, expected=None):
     return actual
 
 
-def verified_bytes(root):
-    root = Path(root)
-    path = root / MANIFEST
+MAX_MANIFEST_BYTES = 2 * 1024 * 1024
+
+
+def manifest_bytes(root):
+    path = Path(root) / MANIFEST
     if path.is_symlink() or not path.is_file():
         raise ValueError('Invalid source manifest')
-    raw = path.read_bytes()
+    with path.open('rb') as stream:
+        raw = stream.read(MAX_MANIFEST_BYTES + 1)
+    if not 0 < len(raw) <= MAX_MANIFEST_BYTES:
+        raise ValueError('Invalid source manifest length')
+    return raw
+
+
+def check_manifest(root, raw):
     if raw != canonical(manifest(root)):
         raise ValueError('Source manifest mismatch: changed, added or missing files')
+
+
+def verified_bytes(root):
+    raw = manifest_bytes(root)
+    check_manifest(root, raw)
     return raw
 
 
@@ -104,7 +118,7 @@ def verify(root, public_key=None, *, expected_fingerprint=None):
     root = Path(root)
     if expected_fingerprint is not None and public_key is None:
         raise ValueError('Publisher fingerprint requires a public key')
-    raw = verified_bytes(root)
+    raw = manifest_bytes(root)
     if public_key is not None:
         from cryptography.hazmat.primitives.serialization import load_pem_public_key
         key = load_pem_public_key(key_bytes(public_key))
@@ -112,7 +126,14 @@ def verify(root, public_key=None, *, expected_fingerprint=None):
         signature = root / (MANIFEST + '.sig')
         if signature.is_symlink() or not signature.is_file() or signature.stat().st_size != 64:
             raise ValueError('Invalid detached signature file')
-        key.verify(signature.read_bytes(), raw)
+        with signature.open('rb') as stream:
+            signed = stream.read(65)
+        if len(signed) != 64:
+            raise ValueError('Invalid detached signature file')
+        key.verify(signed, raw)
+    # Authenticate the manifest before the source walk. Compare the exact
+    # authenticated snapshot, never a second manifest read.
+    check_manifest(root, raw)
     return True
 
 

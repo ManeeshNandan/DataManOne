@@ -140,7 +140,8 @@ def validate_archive(label, archive, version, manifest, native_result=None):
         r=reports(archive,DEVELOPMENT)
         fields(r[DEVELOPMENT[0]],{'status':'passed','version':version,'manifest_sha256':manifest,
                'ephemeral_signing_key':True,'publisher_fingerprint_pin_checked':True,
-               'wrong_fingerprint_rejected':True,'publisher_authenticated':False,'production_approved':False})
+               'wrong_fingerprint_rejected':True,'modified_manifest_signature_rejected':True,
+               'publisher_authenticated':False,'production_approved':False})
         sbom=r[DEVELOPMENT[1]]
         fields(sbom,{'bomFormat':'CycloneDX','specVersion':'1.5'})
         require(isinstance(sbom.get('components'),list) and bool(sbom['components'])

@@ -36,6 +36,15 @@ def exercise(root):
             pass
         else:
             raise RuntimeError('Wrong signature key accepted')
+        original = (source / release.MANIFEST).read_bytes()
+        (source / release.MANIFEST).write_bytes(b'{}')
+        try:
+            release.verify(source, public, expected_fingerprint=fingerprint)
+        except InvalidSignature:
+            pass
+        else:
+            raise RuntimeError('Modified manifest signature accepted')
+        (source / release.MANIFEST).write_bytes(original)
         (source / 'README.md').write_text('tampered synthetic copy')
         try:
             release.verify(source, public)
@@ -45,7 +54,8 @@ def exercise(root):
             raise RuntimeError('Tampered source accepted')
     return {'status': 'passed', 'version': release.VERSION, 'manifest_sha256': release.digest(Path(root) / release.MANIFEST),
             'ephemeral_signing_key': True, 'publisher_fingerprint_pin_checked': True,
-            'wrong_fingerprint_rejected': True, 'publisher_authenticated': False, 'production_approved': False}
+            'wrong_fingerprint_rejected': True, 'modified_manifest_signature_rejected': True,
+            'publisher_authenticated': False, 'production_approved': False}
 
 
 if __name__ == '__main__':
