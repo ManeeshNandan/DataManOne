@@ -45,6 +45,67 @@ class PortalTests(TransactionTestCase):
             with patch('enterprise.dispatch.deliver'):self.assertEqual(drain(1),1)
             self.assertIsNotNone(Delivery.objects.get().delivered_at)
 
+    def test_outbox_transaction_boundary_and_worker_interruption(self):
+        from django.db import transaction
+        from unittest.mock import patch
+        from .models import Delivery
+        from enterprise.dispatch import drain
+        with patch.dict('os.environ',{'DMO_SINKS':'syslog'}):
+            self.send([self.event()])
+            with patch('enterprise.dispatch.deliver') as send:
+                with transaction.atomic():
+                    with self.assertRaises(RuntimeError):drain(1)
+                send.assert_not_called()
+            with patch('enterprise.dispatch.deliver',side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):drain(1)
+            item=Delivery.objects.get()
+            self.assertIsNone(item.delivered_at)
+            self.assertEqual(item.attempts,0)
+            with patch('enterprise.dispatch.deliver') as send:
+                self.assertEqual(drain(1),1)
+                self.assertEqual(drain(1),0)
+                send.assert_called_once()
+
+    def test_outbox_retry_saturation(self):
+        from unittest.mock import patch
+        from .models import Delivery
+        from enterprise.dispatch import drain
+        with patch.dict('os.environ',{'DMO_SINKS':'syslog'}):
+            self.send([self.event()])
+            Delivery.objects.update(attempts=2147483647)
+            with patch('enterprise.dispatch.deliver',side_effect=RuntimeError('offline')):
+                self.assertEqual(drain(1),1)
+                self.assertEqual(drain(1),0)
+            item=Delivery.objects.get()
+            self.assertEqual(item.attempts,2147483647)
+            self.assertIsNone(item.delivered_at)
+            self.assertGreater(item.next_attempt,timezone.now())
+
+    def test_outbox_postgres_skip_locked(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from django.db import connection, connections, transaction
+        from unittest.mock import patch
+        from .models import Delivery
+        from enterprise.dispatch import drain
+        if not connection.features.has_select_for_update_skip_locked:
+            self.skipTest('Requires PostgreSQL SKIP LOCKED')
+        def worker():
+            try:return drain(1)
+            finally:connections.close_all()
+        with patch.dict('os.environ',{'DMO_SINKS':'syslog'}):
+            self.send([self.event(),self.event()])
+            first,second=list(Delivery.objects.order_by('next_attempt','pk'))
+            with ThreadPoolExecutor(max_workers=1) as pool, patch('enterprise.dispatch.deliver') as send:
+                with transaction.atomic():
+                    Delivery.objects.select_for_update().get(pk=first.pk)
+                    self.assertEqual(pool.submit(worker).result(timeout=10),1)
+                    self.assertIsNotNone(Delivery.objects.get(pk=second.pk).delivered_at)
+                    self.assertIsNone(Delivery.objects.get(pk=first.pk).delivered_at)
+                self.assertEqual(drain(1),1)
+                self.assertEqual(drain(1),0)
+                self.assertEqual(send.call_count,2)
+                self.assertNotEqual(send.call_args_list[0].args[1]['event_id'],send.call_args_list[1].args[1]['event_id'])
+
     def test_v04_assistant_and_lineage_tenant_scope(self):
         from .models import MetadataSnapshot
         own=MetadataSnapshot.objects.create(asset=self.asset,database='lab',kind='dependencies',captured_at=timezone.now(),complete=True,digest='1'*64,records=[['public.v','public.t','view']])

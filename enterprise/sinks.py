@@ -26,10 +26,16 @@ def clickhouse(payload):
 
 def kafka(payload):
     from confluent_kafka import Producer
-    config={'bootstrap.servers':os.environ['DMO_KAFKA_BROKERS'],'security.protocol':'SSL','ssl.ca.location':os.environ['DMO_KAFKA_CA'],'ssl.certificate.location':os.environ['DMO_KAFKA_CERT'],'ssl.key.location':os.environ['DMO_KAFKA_KEY'],'enable.idempotence':True,'message.timeout.ms':10000,'socket.timeout.ms':5000}
-    producer=Producer(config);errors=[]
-    producer.produce(os.getenv('DMO_KAFKA_TOPIC','datamanone.audit'),key=payload['event_id'],value=json.dumps(payload),callback=lambda err,msg:errors.append(err) if err else None)
-    if producer.flush(12) or errors:raise RuntimeError('Kafka delivery not acknowledged')
+    config={'bootstrap.servers':os.environ['DMO_KAFKA_BROKERS'],'security.protocol':'SSL','ssl.ca.location':os.environ['DMO_KAFKA_CA'],'ssl.certificate.location':os.environ['DMO_KAFKA_CERT'],'ssl.key.location':os.environ['DMO_KAFKA_KEY'],'enable.idempotence':True,'acks':'all','enable.ssl.certificate.verification':True,'ssl.endpoint.identification.algorithm':'https','message.timeout.ms':10000,'socket.timeout.ms':5000}
+    producer=Producer(config)
+    topic=os.getenv('DMO_KAFKA_TOPIC','datamanone.audit')
+    acknowledgements=[]
+    def acknowledged(err,msg):
+        acknowledgements.append(err is None and msg is not None and msg.topic()==topic
+                                and msg.partition()>=0 and msg.offset()>=0)
+    producer.produce(topic,key=payload['event_id'],value=json.dumps(payload),callback=acknowledged)
+    if producer.flush(12)!=0 or acknowledgements!=[True]:
+        raise RuntimeError('Kafka delivery not acknowledged')
 
 def syslog(payload):
     host=os.environ['DMO_SYSLOG_HOST'];port=int(os.getenv('DMO_SYSLOG_PORT','6514'))
