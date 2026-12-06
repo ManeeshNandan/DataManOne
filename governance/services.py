@@ -8,7 +8,8 @@ from .logic import check_snapshot,fingerprint,schema_delta,posture_checks,correl
 @transaction.atomic
 def capture(agent,payload):
     data=check_snapshot(payload); records=data.pop('records'); digest=fingerprint(records)
-    Asset.objects.select_for_update().get(pk=agent.asset_id)
+    from dam.services import authorized_collector
+    agent=authorized_collector(agent)
     prior=MetadataSnapshot.objects.filter(asset=agent.asset,database=data['database'],kind=data['kind'],complete=True,captured_at__lt=data['captured_at']).order_by('-captured_at').first()
     delta=schema_delta(prior.records,records) if prior and data['complete'] and data['kind']=='schema' else {}
     obj,created=MetadataSnapshot.objects.get_or_create(asset=agent.asset,database=data['database'],kind=data['kind'],captured_at=data['captured_at'],digest=digest,defaults={'records':records,'complete':data['complete'],'changes':delta})

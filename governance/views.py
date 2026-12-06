@@ -109,11 +109,12 @@ def mirror(request):
 @login_required
 @require_POST
 def rotate_agent(request,pk):
-    from dam.services import issue_token
+    from dam.services import issue_token, lock_collector_rows
     from django.db import transaction
     org=allowed(request,admin=True)
     with transaction.atomic():
-        agent=get_object_or_404(Agent.objects.select_for_update(),pk=pk,asset__organisation=org,active=True,asset__active=True)
+        agent=lock_collector_rows(get_object_or_404(Agent,pk=pk,asset__organisation=org,active=True,asset__active=True))
+        if agent.asset.organisation_id!=org.pk or not agent.active or not agent.asset.active:raise PermissionDenied('Collector unavailable')
         token,agent.token_hash=issue_token();agent.save(update_fields=['token_hash']);audit(org,request.user,'collector_token_rotated',agent.public_id)
     response=render(request,'dam/token.html',context(request,token=token,agent=agent));response['Cache-Control']='no-store';return response
 
@@ -121,12 +122,13 @@ def rotate_agent(request,pk):
 @require_POST
 def collector_lifecycle(request,public_id):
     from django.db import transaction
-    from dam.services import issue_token
+    from dam.services import issue_token, lock_collector_rows
     org=allowed(request,admin=True)
     action=request.POST.get('action')
     if action not in ('suspend','resume'):raise PermissionDenied('Invalid collector action')
     with transaction.atomic():
-        agent=get_object_or_404(Agent.objects.select_related('asset').select_for_update(),public_id=public_id,asset__organisation=org)
+        agent=lock_collector_rows(get_object_or_404(Agent,public_id=public_id,asset__organisation=org))
+        if agent.asset.organisation_id!=org.pk:raise PermissionDenied('Collector unavailable')
         if action=='resume' and not agent.asset.active:raise PermissionDenied('Asset disabled')
         active=action=='resume'
         if agent.active==active:return redirect('listing',section='agents')

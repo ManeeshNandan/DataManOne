@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from .models import *
-from .services import audit, issue_token, authenticate_agent, ingest, inventory, seed_policies
+from .services import audit, issue_token, authenticate_agent, ingest, inventory, seed_policies, heartbeat, CollectorUnauthorized
 from addons.builtin import REGISTRY
 
 NAV=[('assets','Database assets'),('agents','Collectors'),('activity','Activity explorer'),('sessions','Session history'),('policies','Security policies'),('alerts','Threat alerts'),('incidents','Incidents'),('classification','Sensitive data'),('findings','Posture findings'),('compliance','Compliance'),('addons','Add-ons'),('audit','Audit trail'),('members','Access management'),('deliveries','Delivery queue'),('honeytokens','Honeytokens'),('revisions','Policy history'),('settings','Settings')]
@@ -247,7 +247,8 @@ def collector(request,kind):
             result=capture(agent,data)
         else:
             if data != {}: raise ValueError('Heartbeat requires an empty object')
-            Agent.objects.filter(pk=agent.pk).update(last_seen=timezone.now()); result={'ok':True}
+            result=heartbeat(agent)
+    except CollectorUnauthorized: return JsonResponse({'error':'Unauthorized'},status=401)
     except RequestDataTooBig: return JsonResponse({'error':'Payload too large'},status=413)
     except (ValueError,KeyError,TypeError,OverflowError): return JsonResponse({'error':'Invalid event or inventory payload'},status=400)
     return JsonResponse(result)

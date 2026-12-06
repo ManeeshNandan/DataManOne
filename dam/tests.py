@@ -507,3 +507,75 @@ class CollectorLifecycleTests(TransactionTestCase):
         self.assertTrue(self.agent.active)
         self.assertEqual(self.heartbeat(self.token).status_code,200)
         self.assertFalse(AuditEntry.objects.filter(organisation=self.org,action='collector_suspended').exists())
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class CollectorWriteFenceTests(TransactionTestCase):
+    def setUp(self):
+        self.org=Organisation.objects.create(name='Write fence lab')
+        self.asset=Asset.objects.create(organisation=self.org,name='Write source',engine='postgresql')
+        self.material,digest=issue_token()
+        self.agent=Agent.objects.create(asset=self.asset,name='Write collector',token_hash=digest)
+
+    def event(self):
+        return {'source_id':str(uuid.uuid4()),'occurred_at':timezone.now().isoformat(),'operation':'SELECT'}
+
+    def test_stale_credential_cannot_write_any_http_endpoint(self):
+        from unittest.mock import patch
+        from .models import MetadataSnapshot, Classification
+        payloads={'events':[self.event()],
+                  'inventory':{'database':'lab','columns':[],'settings':{}},
+                  'snapshot':{'database':'lab','kind':'schema','captured_at':timezone.now().isoformat(),'complete':True,'records':[['a','b','int','NO']]},
+                  'heartbeat':{}}
+        Agent.objects.filter(pk=self.agent.pk).update(token_hash=issue_token()[1])
+        with patch('dam.views.authenticate_agent',return_value=self.agent):
+            for kind,payload in payloads.items():
+                with self.subTest(kind=kind):
+                    response=self.client.post(reverse('collector',args=[kind]),json.dumps(payload),content_type='application/json')
+                    self.assertEqual(response.status_code,401)
+        self.assertFalse(Event.objects.exists())
+        self.assertFalse(MetadataSnapshot.objects.exists())
+        self.assertFalse(Classification.objects.exists())
+        self.agent.refresh_from_db()
+        self.assertIsNone(self.agent.last_seen)
+
+    def test_direct_ingest_rejects_disabled_asset_and_suspended_agent(self):
+        from .services import CollectorUnauthorized, ingest
+        Asset.objects.filter(pk=self.asset.pk).update(active=False)
+        with self.assertRaises(CollectorUnauthorized):
+            ingest(self.agent,[self.event()])
+        Asset.objects.filter(pk=self.asset.pk).update(active=True)
+        Agent.objects.filter(pk=self.agent.pk).update(active=False)
+        with self.assertRaises(CollectorUnauthorized):
+            ingest(self.agent,[self.event()])
+        self.assertFalse(Event.objects.exists())
+
+    def test_postgresql_rotation_wins_before_waiting_ingest(self):
+        from concurrent.futures import ThreadPoolExecutor, TimeoutError
+        from threading import Event as Signal
+        from django.db import connection, connections, transaction
+        from .services import CollectorUnauthorized, ingest, lock_collector_rows
+        if connection.vendor!='postgresql':
+            self.skipTest('PostgreSQL row-lock qualification')
+        started=Signal()
+        event=self.event()
+        def worker():
+            try:
+                started.set()
+                return ingest(self.agent,[event])
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with transaction.atomic():
+                current=lock_collector_rows(self.agent)
+                pending=pool.submit(worker)
+                self.assertTrue(started.wait(5))
+                with self.assertRaises(TimeoutError):
+                    pending.result(timeout=0.2)
+                current.token_hash=issue_token()[1]
+                current.save(update_fields=['token_hash'])
+            with self.assertRaises(CollectorUnauthorized):
+                pending.result(timeout=10)
+        self.assertFalse(Event.objects.exists())
+        self.agent.refresh_from_db()
+        self.assertEqual(ingest(self.agent,[event]),{'accepted':1,'duplicates':0})

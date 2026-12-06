@@ -1,6 +1,7 @@
 import hashlib, secrets
 from datetime import timedelta
-from django.db import transaction
+from django.db import transaction, connection
+from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 from .models import *
 from engine.events import normalize
@@ -28,6 +29,41 @@ def authenticate_agent(request):
         except (OSError,ValueError,TypeError):return None
     return agent
 
+class CollectorUnauthorized(PermissionDenied):
+    """Collector authorization changed before the write transaction."""
+
+
+def lock_collector_rows(agent):
+    """Acquire asset then agent in a consistent order inside a transaction.
+
+    PostgreSQL holds both row locks until commit. SQLite is development-only
+    and does not provide the same row-level concurrency guarantee.
+    """
+    if not connection.in_atomic_block:
+        raise RuntimeError('Collector lock requires a transaction')
+    try:
+        asset = Asset.objects.select_for_update(no_key=True).get(pk=agent.asset_id)
+        current = Agent.objects.select_for_update().get(pk=agent.pk, asset_id=asset.pk)
+    except (Asset.DoesNotExist, Agent.DoesNotExist) as exc:
+        raise CollectorUnauthorized('Collector unavailable') from exc
+    current.asset = asset
+    return current
+
+
+def authorized_collector(agent):
+    current = lock_collector_rows(agent)
+    if not current.active or not current.asset.active or not secrets.compare_digest(current.token_hash, agent.token_hash):
+        raise CollectorUnauthorized('Collector authorization changed')
+    return current
+
+
+@transaction.atomic
+def heartbeat(agent):
+    current = authorized_collector(agent)
+    Agent.objects.filter(pk=current.pk).update(last_seen=timezone.now())
+    return {'ok':True}
+
+
 def enabled(org,key):
     setting = AddonSetting.objects.filter(organisation=org,key=key).first()
     from engine.addon_config import is_enabled
@@ -50,14 +86,13 @@ def new_alert(event,key,title,severity):
 def ingest(agent, items):
     # Validate entire batch first. Source IDs support safe retries.
     validated = [normalize(item) for item in items]
+    agent = authorized_collector(agent)
     org = agent.asset.organisation
     policies = list(Policy.objects.filter(organisation=org,enabled=True))
     # Consistent add-on configuration snapshot for this batch, not one query per detector.
     from engine.addon_config import is_enabled
     addon_settings = dict(AddonSetting.objects.filter(organisation=org).values_list('key','enabled'))
     active_addons = {k for k in REGISTRY if is_enabled(addon_settings,k)}
-    if 'online_volume' in active_addons:
-        Asset.objects.select_for_update(no_key=True).get(pk=agent.asset_id)
     from enterprise.sdk import plugins,evaluate
     from enterprise.dispatch import enqueue
     detectors=plugins()
@@ -111,6 +146,7 @@ def ingest(agent, items):
 def inventory(agent, payload):
     from engine.metadata import inventory_payload
     database,columns,settings=inventory_payload(payload)
+    agent=authorized_collector(agent)
     for c in columns:
         cat=classify(c['table'],c['column'])
         if cat: Classification.objects.get_or_create(asset=agent.asset,database=database,table=c['table'],column=c['column'],defaults={'category':cat})
