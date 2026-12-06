@@ -39,6 +39,7 @@ ca=/etc/ssl/certs/dmo-ci-root.pem
 pw=$(openssl rand -hex 24)
 app_pw=$(openssl rand -hex 24)
 printf '::add-mask::%s\n::add-mask::%s\n' "$pw" "$app_pw"
+sudo install -d -m 0700 -o postgres -g postgres /var/lib/postgresql/16/dmo_pitr_archive
 for name in dmo_source dmo_lab; do
     port=55431; [[ $name == dmo_source ]] || port=55432
     sudo pg_createcluster 16 "$name" --port "$port"
@@ -55,6 +56,12 @@ log_connections = on
 log_disconnections = on
 shared_preload_libraries = 'pgaudit'
 EOF
+    if [[ $name == dmo_source ]]; then
+        sudo tee -a "/etc/postgresql/16/$name/postgresql.conf" >/dev/null <<'PITR'
+archive_mode = on
+archive_command = 'if test -f /var/lib/postgresql/16/dmo_pitr_archive/%f; then cmp %p /var/lib/postgresql/16/dmo_pitr_archive/%f; else cp %p /var/lib/postgresql/16/dmo_pitr_archive/%f.tmp && mv /var/lib/postgresql/16/dmo_pitr_archive/%f.tmp /var/lib/postgresql/16/dmo_pitr_archive/%f; fi'
+PITR
+    fi
     sudo tee "/etc/postgresql/16/$name/pg_hba.conf" >/dev/null <<'EOF'
 local all postgres peer
 hostssl all all 127.0.0.1/32 scram-sha-256
@@ -297,11 +304,13 @@ lab_count=$(sudo -u postgres psql -XAtq -p 55432 -d dmo_restore_ci -c 'SELECT co
 [[ $source_count == "$lab_count" && $source_count -gt 0 ]]
 [[ $(event_digest 55431 datamanone) == "$(event_digest 55432 dmo_restore_ci)" ]]
 echo 'Restored event rows match source digest' 
+phase=pitr-rehearsal
+source ci/pitr_qualification.sh
 phase=ha-rehearsal
 source ci/ha_qualification.sh
 phase=evidence
 # Export only non-secret results, not native audit logs, dumps or private keys.
-python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" "$work/lock.json" "$work/security.json" "$work/ha.json" "$work/portal.json" "$work/capacity.json" <<'PY'
+python - "$work/recovery.json" "$source_count" "$work/load.json" "$work/reliability.json" "$work/upgrade.json" "$work/lock.json" "$work/security.json" "$work/ha.json" "$work/portal.json" "$work/capacity.json" "$work/pitr.json" <<'PY'
 import json, sys
 from pathlib import Path
 report = json.loads(Path(sys.argv[1]).read_text())
@@ -317,6 +326,7 @@ report['https_security'] = json.loads(Path(sys.argv[7]).read_text())
 report['ha_rehearsal'] = json.loads(Path(sys.argv[8]).read_text())
 report['authenticated_portal'] = json.loads(Path(sys.argv[9]).read_text())
 report['capacity'] = json.loads(Path(sys.argv[10]).read_text())
+report['pitr_rehearsal'] = json.loads(Path(sys.argv[11]).read_text())
 import os
 from operations import release
 report.update(version=release.VERSION, git_commit=os.environ['GITHUB_SHA'], manifest_sha256=release.digest(Path(release.MANIFEST)))

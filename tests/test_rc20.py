@@ -16,6 +16,8 @@ def fixture():
         'production_approved': False, 'application_validated': False,
         'restored_event_count': 12675, 'counts': {'events': 12675},
         'restored_relationship_integrity': True,
+        'pitr_rehearsal': {'status':'passed','source_markers':3,'restored_markers':2,'production_approved':False,
+                           **dict.fromkeys(('base_backup_verified','archived_wal_verified','named_target_paused','post_target_write_excluded','event_digest_match','same_cluster_identity','read_only_recovery','recovery_copy_stopped','source_still_primary'),True)},
         'database_role_boundary': dict.fromkeys(('baseline_passed','direct_createdb_denied','transitive_cluster_role_denied','revocation_recheck_passed'),True),
         'restored_relations': {**dict.fromkeys(RELATION_COUNTS, 1), **dict.fromkeys(RELATION_FAILURES, 0)},
         'capacity': measure({'events': 675, 'event_bytes': 100000, 'database_bytes': 2000000, 'wal_position': 1000000}, {'events': 12675, 'event_bytes': 5000000, 'database_bytes': 9000000, 'wal_position': 10000000}, 12000),
@@ -72,6 +74,16 @@ class NativeEvidenceTests(unittest.TestCase):
         self.assertIn('database_role_boundary.transitive_cluster_role_denied',self.check(report)['failed_fields'])
         del report['database_role_boundary']
         self.assertIn('database_role_boundary.baseline_passed',self.check(report)['failed_fields'])
+
+    def test_pitr_evidence_required(self):
+        report=fixture()
+        del report['pitr_rehearsal']
+        self.assertIn('pitr_rehearsal.status',self.check(report)['failed_fields'])
+        for field,value in [('restored_markers',3),('post_target_write_excluded',False),
+                            ('read_only_recovery',1),('production_approved',True)]:
+            report=fixture()
+            report['pitr_rehearsal'][field]=value
+            self.assertIn('pitr_rehearsal.'+field,self.check(report)['failed_fields'])
 
     def test_boolean_is_not_integer(self):
         report = fixture()
